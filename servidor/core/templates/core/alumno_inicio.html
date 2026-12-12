@@ -2,7 +2,7 @@
 {% block titulo %}Mis calificaciones · {{ NOMBRE_ESCUELA }}{% endblock %}
 {% block contenido %}
 <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
-  <div class="rounded-circle bg-marca-suave text-marca d-grid fw-bold fs-4" style="width:56px;height:56px;place-items:center">{{ alumno.usuario.first_name|first }}{{ alumno.usuario.last_name|first }}</div>
+  <div class="rounded-circle text-marca d-grid fw-bold fs-4 avatar-upn" style="width:56px;height:56px;place-items:center">{{ alumno.usuario.first_name|first }}{{ alumno.usuario.last_name|first }}</div>
   <div class="me-auto">
     <h1 class="mb-0">{{ alumno.nombre_completo }}</h1>
     <div class="small text-body-secondary">Matrícula {{ alumno.matricula }}{% if alumno.grupo %} · Grupo {{ alumno.grupo }} · Ciclo {{ alumno.grupo.ciclo }}{% endif %}</div>

@@ -3,7 +3,7 @@
   "private": true,
   "description": "Estilos (Sass + Bootstrap) y JavaScript del Sistema Escolar. El resultado compilado se guarda en servidor/core/static/core, así que el servidor no necesita Node.",
   "scripts": {
-    "css": "sass --load-path=node_modules --style=compressed --no-source-map --quiet-deps --silence-deprecation=import,global-builtin,color-functions scss/app.scss ../servidor/core/static/core/css/app.css",
+    "css": "sass --load-path=node_modules --style=compressed --no-source-map --quiet-deps --silence-deprecation=import,global-builtin,color-functions scss/app.scss:../servidor/core/static/core/css/app.css scss/fuentes.scss:../servidor/core/static/core/css/fuentes.css",
     "js": "node copiar.js",
     "build": "npm run css && npm run js",
     "watch": "sass --load-path=node_modules --watch --quiet-deps --silence-deprecation=import,global-builtin,color-functions scss/app.scss ../servidor/core/static/core/css/app.css"
@@ -12,5 +12,9 @@
     "bootstrap": "5.3.9",
     "bootstrap-icons": "1.13.2",
     "sass": "^1.109.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/montserrat": "^5.3.1",
+    "@fontsource-variable/nunito-sans": "^5.3.1"
   }
 }

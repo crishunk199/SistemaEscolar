@@ -17,8 +17,11 @@ User = get_user_model()
 solo_admin = user_passes_test(es_admin)
 
 
-@login_required
 def inicio(request):
+    """Visitantes: portal público con el acceso. Con sesión: su página según su rol."""
+    if not request.user.is_authenticated:
+        from django.contrib.auth.forms import AuthenticationForm
+        return render(request, "core/portal.html", {"form": AuthenticationForm(request)})
     u = request.user
     if es_admin(u):
         return redirect("panel")
@@ -319,7 +322,7 @@ from .servicios import acceso_bloqueado, limpiar_fallos, registrar_fallo  # noqa
 
 
 class EntrarView(auth_views.LoginView):
-    template_name = "core/login.html"
+    template_name = "core/portal.html"  # el acceso está dentro del portal (diseño Chililico)
     redirect_authenticated_user = False  # evita un ciclo si un alumno abre /administracion/
 
     def post(self, request, *args, **kwargs):

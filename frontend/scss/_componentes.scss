@@ -18,16 +18,18 @@
   --bs-btn-focus-shadow-rgb: 47, 95, 179;
 }
 
-.btn-primary { @include boton-marca(var(--upn-boton)); }
+.btn-primary { @include boton-marca(var(--upn-boton), var(--upn-boton-texto)); }
 .btn-outline-primary {
   --bs-btn-color: var(--upn-enlace);
   --bs-btn-border-color: var(--upn-enlace);
   --bs-btn-hover-bg: var(--upn-boton);
   --bs-btn-hover-border-color: var(--upn-boton);
-  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-color: var(--upn-boton-texto);
   --bs-btn-active-bg: var(--upn-boton);
+  --bs-btn-active-color: var(--upn-boton-texto);
+  border-width: 2px;
 }
-.btn-acento { @include boton-marca(var(--upn-acento), #fff); }
+.btn-acento { @include boton-marca(var(--upn-acento), #{$crema}); }
 
 a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
   color: var(--upn-enlace);
@@ -44,23 +46,28 @@ a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
 }
 .form-check-input:checked { background-color: var(--upn-boton); border-color: var(--upn-boton); }
 
-// ---------- Barra superior ----------
+// ---------- Barra superior (cabecera del portal) ----------
+.cenefa { display: block; width: 100%; height: auto; }
+.cenefa-zigzag { background: #{$barro-tierra}; }
+.cenefa-feston { background: #{$barro}; }
+.cenefa-guia { background: #{$barro}; }
 .barra-upn {
   background: var(--upn-cabecera);
-  border-bottom: 4px solid var(--upn-acento);
-  // franja crema y ondas como el esgrafiado de las piezas de barro
-  background-image: radial-gradient(circle at 6px 100%, transparent 3.2px, var(--upn-crema) 3.4px, var(--upn-crema) 4.4px, transparent 4.6px);
-  background-size: 12px 6px; background-repeat: repeat-x; background-position: left bottom;
-  .navbar-brand { font-weight: 700; display: flex; align-items: center; gap: .55rem; min-width: 0; }
+  color: var(--upn-cabecera-texto);
+  .navbar-brand { display: flex; align-items: center; gap: .8rem; min-width: 0; color: var(--upn-cabecera-texto); }
+  .navbar-brand .logo-upn { width: 54px; flex: none; }
+  .navbar-brand .titulo { font-family: $headings-font-family; font-weight: 800; font-size: 1.35rem; line-height: 1.1; }
+  .navbar-brand .lugar { font-size: .85rem; color: var(--bs-secondary-color); }
   .navbar-brand .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nav-link { color: rgba(255,255,255,.85); &:hover, &.active { color: #fff; } }
+  .nav-link { color: var(--upn-cabecera-texto); font-weight: 600;
+    &:hover, &:focus { color: var(--upn-cabecera-texto); text-decoration: underline; text-underline-offset: 6px; }
+    &.active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; } }
+  .navbar-toggler { color: var(--upn-cabecera-texto); border: 2px solid currentColor; }
 }
-// Logotipo oficial en línea: el símbolo en azul y el texto del color del tema
 .logo-upn, .isotipo-upn { display: block; width: 100%; height: auto; }
-.logo-upn .logo-simbolo, .isotipo-upn .logo-simbolo { fill: #005cab; }
-.logo-upn .logo-texto { fill: currentColor; }
-[data-bs-theme="dark"] .logo-upn .logo-simbolo { fill: #fff; }
-.barra-upn .isotipo-upn { width: 30px; flex: none; .logo-simbolo { fill: #fff; } }
+.logo-upn .logo-simbolo, .isotipo-upn .logo-simbolo { fill: #{$upn-azul}; }
+.logo-upn .logo-texto { fill: #000; }
+[data-bs-theme="dark"] { .logo-upn .logo-simbolo, .logo-upn .logo-texto { fill: #{$crema}; } }
 
 .sello {
   flex: none; width: 32px; height: 32px; border-radius: 50%;
@@ -69,29 +76,42 @@ a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
   font-size: .7rem; font-weight: 800; letter-spacing: .02em;
 }
 .btn-tema {
-  width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  width: 40px; height: 40px; padding: 0; border-radius: 50%;
   display: inline-grid; place-items: center;
-  color: #fff; border: 1px solid rgba(255,255,255,.35); background: transparent;
-  &:hover { background: rgba(255,255,255,.12); color: #fff; }
+  color: var(--upn-cabecera-texto); border: 2px solid currentColor; background: transparent;
+  &:hover { background: var(--upn-suave); color: var(--upn-cabecera-texto); }
   .bi-sun { display: none; }
   [data-bs-theme="dark"] & { .bi-sun { display: inline; } .bi-moon-stars { display: none; } }
 }
 
+// ---------- Pie ----------
+.pie-upn {
+  background: #{$barro}; color: #{$crema}; margin-top: 3rem;
+  a { color: #{$crema} !important; }
+  .flor { width: 64px; color: #{$crema}; --motivo-fondo: #{$barro}; flex: none; }
+  .titulo { font-family: $headings-font-family; font-weight: 800; font-size: 1.15rem; }
+}
+
+// ---------- Motivos de Chililico ----------
+.motivo { display: block; width: 100%; height: auto; }
+.icono-motivo { width: 64px; color: var(--upn-enlace); }
+
 // ---------- Tarjetas de cifras ----------
 .cifra { font-size: 2rem; font-weight: 700; color: var(--upn-enlace); line-height: 1.1; }
 .tarjeta-cifra {
-  border: 1px solid var(--bs-border-color); border-radius: $border-radius-lg; padding: 1rem 1.1rem;
-  background: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: $box-shadow-sm;
+  border: 2px solid var(--upn-borde-fuerte); border-radius: $border-radius-lg; padding: 1rem 1.1rem;
+  background: var(--bs-card-bg, var(--bs-body-bg));
   .icono { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
            background: var(--upn-suave); color: var(--upn-enlace); font-size: 1.2rem; }
 }
 
 // ---------- Etiquetas de estado de calificación ----------
+// Tonos de tierra para los estados de una calificación
 $estados: (
-  "pendiente": (var(--bs-warning-bg-subtle), var(--bs-warning-text-emphasis)),
-  "ok":        (var(--bs-success-bg-subtle), var(--bs-success-text-emphasis)),
-  "revision":  (var(--bs-info-bg-subtle),    var(--bs-info-text-emphasis)),
-  "cerrada":   (var(--bs-secondary-bg-subtle), var(--bs-secondary-color)),
+  "pendiente": (#F4E1B5, #6A4708),
+  "ok":        (#DDE6CC, #34491C),
+  "revision":  (#F3D6C8, #7A2C14),
+  "cerrada":   (#E9DCC7, #5B3A2C),
 );
 .etiqueta {
   display: inline-block; font-size: .76rem; font-weight: 600; padding: .18rem .6rem; border-radius: 50rem;
@@ -120,3 +140,12 @@ $estados: (
 // ---------- Utilidades ----------
 .fila-oculta { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+// ---------- Ajustes al estilo del portal ----------
+.avatar-upn { border: 2px solid var(--upn-borde-fuerte); background: var(--upn-papel); font-family: $headings-font-family; }
+.alert-info {
+  --bs-alert-bg: var(--upn-papel); --bs-alert-color: var(--bs-body-color);
+  --bs-alert-border-color: var(--upn-borde-fuerte); border-width: 2px;
+}
+kbd { background: var(--upn-marca); color: #{$crema}; }
+[data-bs-theme="dark"] kbd { background: #{$crema}; color: #{$barro}; }

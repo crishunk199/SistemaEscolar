@@ -7,6 +7,8 @@ const copias = [
   ["js/app.js", "js/app.js"],
   ["node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2", "fonts/bootstrap-icons.woff2"],
   ["node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff", "fonts/bootstrap-icons.woff"],
+  ...["montserrat", "nunito-sans"].flatMap((f) => ["latin", "latin-ext"].map((sub) => [
+    `node_modules/@fontsource-variable/${f}/files/${f}-${sub}-wght-normal.woff2`, `fonts/${f}-${sub}-wght-normal.woff2`])),
 ];
 for (const [de, a] of copias) {
   const final = path.join(destino, a);

@@ -34,10 +34,17 @@ CSRF_TRUSTED_ORIGINS = [
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 NOMBRE_ESCUELA = os.environ.get("ESCUELA_NOMBRE", "Escuela de Ejemplo")
-# Colores: azul oficial del logotipo UPN y rojo del barro de Chililico (Huejutla) como acento
-COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#005cab")
-COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#b5452b")
+# Colores del portal Chililico: café del engobe (principal) y barro rojizo (acento).
+# El azul oficial #005cab se conserva solo en el logotipo.
+COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#4A2418")
+COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#9C3E25")
 SIGLAS_ESCUELA = os.environ.get("ESCUELA_SIGLAS", "UPN")
+# Datos del pie del portal (se ocultan si están vacíos)
+DIRECCION_ESCUELA = os.environ.get("ESCUELA_DIRECCION", "")
+TELEFONO_ESCUELA = os.environ.get("ESCUELA_TELEFONO", "")
+CORREO_ESCUELA = os.environ.get("ESCUELA_CORREO", "")
+# Foto de la sección «Nuestra identidad» (ruta o URL de una foto propia). Vacía: se muestra el motivo del ave.
+FOTO_IDENTIDAD = os.environ.get("ESCUELA_FOTO_IDENTIDAD", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

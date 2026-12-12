@@ -87,11 +87,17 @@ Para que sea accesible desde internet instala `cloudflared` **en esa misma PC** 
 Esa PC debe quedarse encendida.
 
 **Apariencia:** modo claro y oscuro (botón luna/sol; respeta la preferencia del teléfono o PC y se recuerda).
-Identidad: logotipo oficial de la UPN (barra superior, inicio de sesión, boletas y actas), su azul oficial
-`#005cab` como color principal y, como acento, el rojo del barro de **Chililico, Huejutla** (`#b5452b`).
-La ilustración del inicio de sesión (cántaro, xumo y pajarito esgrafiados sobre petate) está inspirada en esa
-alfarería; se genera con `frontend/ilustracion_chililico.py`. Colores configurables con `ESCUELA_COLOR_PRIMARIO`
-y `ESCUELA_COLOR_ACENTO`.
+**Diseño:** sigue el lienzo *Portal UPN Huejutla · Chililico*: café del engobe `#4A2418`, crema `#F2E6D0`,
+papel `#FBF6EC`, Montserrat (títulos) y Nunito Sans (texto), botones de píldora, tarjetas con borde de 2 px y las
+cenefas (zigzag del jarro, festón del borde, guía del plato). Los motivos (flor-sol, flor de abanico con espiral,
+ave con abanico, hoja de pluma, margarita del plato, abanico de la copa) se copiaron tal cual del lienzo en
+`servidor/core/templates/core/motivos/`; solo su color sigue el modo claro/oscuro. Los iconos del sistema
+siguen siendo Bootstrap Icons.
+
+- **Portal público** (`/` sin sesión y `/entrar/`): la página del lienzo con el acceso real dentro de la flor-sol.
+  Datos del pie: `ESCUELA_DIRECCION`, `ESCUELA_TELEFONO`, `ESCUELA_CORREO`. Foto propia para «Nuestra identidad»:
+  `ESCUELA_FOTO_IDENTIDAD` (sin ella se muestra el motivo del ave).
+- Logotipo oficial UPN en la cabecera, boletas y actas. Colores ajustables: `ESCUELA_COLOR_PRIMARIO`, `ESCUELA_COLOR_ACENTO`.
 
 **Variables de configuración:** `ESCUELA_NOMBRE`, `ESCUELA_HOSTS`, `ESCUELA_SECRET_KEY`, `ESCUELA_DEBUG` (0 en producción), `ESCUELA_HTTPS` (1 si solo se entra por https).
 
@@ -155,7 +161,7 @@ frontend/
   scss/_marca.scss       variables CSS de marca y modo oscuro (cambiables sin recompilar)
   scss/_componentes.scss botones, barra, etiquetas de estado, captura (mixins, @each, anidación)
   scss/_compat.scss      clases de las plantillas anteriores heredando de Bootstrap con @extend
-  scss/_login.scss       pantalla de acceso con ilustración día/noche
+  scss/fuentes.scss      Montserrat y Nunito Sans servidas desde el propio sistema
   js/app.js              interactividad (ver abajo)
 ```
 

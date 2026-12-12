@@ -16,8 +16,8 @@ if not exist db.sqlite3 (
 REM === Cambia estos valores por los de tu escuela ===
 set ESCUELA_NOMBRE=Escuela de Ejemplo
 REM Colores institucionales (formato #RRGGBB) y siglas del sello:
-set ESCUELA_COLOR_PRIMARIO=#005cab
-set ESCUELA_COLOR_ACENTO=#b5452b
+set ESCUELA_COLOR_PRIMARIO=#4A2418
+set ESCUELA_COLOR_ACENTO=#9C3E25
 set ESCUELA_SIGLAS=UPN
 REM Dirección pública (la de Cloudflare Tunnel) y la IP de esta PC en la red de la escuela, separadas por coma:
 set ESCUELA_HOSTS=*

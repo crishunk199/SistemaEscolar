@@ -13,6 +13,10 @@ def escuela(request):
     return {
         "NOMBRE_ESCUELA": settings.NOMBRE_ESCUELA,
         "SIGLAS_ESCUELA": settings.SIGLAS_ESCUELA[:6],
-        "COLOR_PRIMARIO": _color(settings.COLOR_PRIMARIO, "#005cab"),
-        "COLOR_ACENTO": _color(settings.COLOR_ACENTO, "#b5452b"),
+        "DIRECCION_ESCUELA": settings.DIRECCION_ESCUELA,
+        "TELEFONO_ESCUELA": settings.TELEFONO_ESCUELA,
+        "CORREO_ESCUELA": settings.CORREO_ESCUELA,
+        "FOTO_IDENTIDAD": settings.FOTO_IDENTIDAD,
+        "COLOR_PRIMARIO": _color(settings.COLOR_PRIMARIO, "#4A2418"),
+        "COLOR_ACENTO": _color(settings.COLOR_ACENTO, "#9C3E25"),
     }
