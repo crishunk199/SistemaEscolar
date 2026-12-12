@@ -16,6 +16,15 @@
   .firmas div { border-top:1px solid #111; width:6cm; padding-top:.3rem; }
   .no-imprimir { text-align:center; margin:1rem; }
   @media print { .no-imprimir { display:none; } }
+  .tabla-ancha { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  img, svg { max-width: 100%; }
+  @media screen and (max-width: 640px) {
+    body { padding: 0 12px; }
+    .enc, .encabezado, .firmas { flex-wrap: wrap; gap: .8rem; }
+    .firmas div { width: 100%; margin-top: 2.5cm; }
+    .tabla-ancha table { min-width: 520px; }
+  }
+  @media print { .tabla-ancha { overflow: visible; } }
 </style></head>
 <body>
 <div class="no-imprimir"><button onclick="window.print()" style="padding:.6rem 1.2rem;font-size:1rem">Imprimir (tamaño carta)</button></div>
@@ -28,13 +37,13 @@
     {% if alumno.curp %}<span><strong>CURP:</strong> {{ alumno.curp }}</span>{% endif %}
     <span><strong>Grupo:</strong> {{ alumno.grupo }} {{ alumno.grupo.turno }}</span>
   </div>
-  <table>
+  <div class="tabla-ancha"><table>
     <thead><tr><th>Materia</th>{% for p in b.periodos %}<th class="num">{{ p.nombre }}</th>{% endfor %}<th class="num">Promedio</th><th class="num">Faltas</th></tr></thead>
     <tbody>
     {% for m in b.materias %}<tr><td>{{ m.materia }}</td>{% for c in m.celdas %}<td class="num">{% if c %}{{ c.valor }}{% endif %}</td>{% endfor %}<td class="num"><strong>{{ m.promedio|default:"" }}</strong></td><td class="num">{{ m.faltas }}</td></tr>{% endfor %}
     <tr><td colspan="{{ b.periodos|length|add:1 }}" style="text-align:right"><strong>Promedio general</strong></td><td class="num"><strong>{{ b.promedio_general|default:"" }}</strong></td><td></td></tr>
     </tbody>
-  </table>
+  </table></div>
   <div class="firmas"><div>Director(a)</div><div>Docente titular</div><div>Padre, madre o tutor</div></div>
 </div>
 {% empty %}<p>No hay alumnos en este grupo.</p>

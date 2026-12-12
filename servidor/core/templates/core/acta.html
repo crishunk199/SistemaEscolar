@@ -7,16 +7,25 @@
   .qr svg { width: 3.2cm; height: 3.2cm; } .hash { font-family: monospace; font-size: 8pt; word-break: break-all; }
   .firmas { display:flex; justify-content:space-around; margin-top:2.5cm; text-align:center; } .firmas div { border-top:1px solid #111; width:6cm; padding-top:.3rem; }
   .no-imprimir { text-align:center; margin:1rem; } @media print { .no-imprimir { display:none; } }
+  .tabla-ancha { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  img, svg { max-width: 100%; }
+  @media screen and (max-width: 640px) {
+    body { padding: 0 12px; }
+    .enc, .encabezado, .firmas { flex-wrap: wrap; gap: .8rem; }
+    .firmas div { width: 100%; margin-top: 2.5cm; }
+    .tabla-ancha table { min-width: 520px; }
+  }
+  @media print { .tabla-ancha { overflow: visible; } }
 </style></head><body>
 <div class="no-imprimir"><button onclick="window.print()">Imprimir (tamaño carta)</button></div>
 <div class="enc"><img src="{% static 'core/img/logo-upn.svg' %}" alt="UPN" style="height:2.4cm"><div style="flex:1"><h1>{{ c.escuela }}</h1><div>Acta de calificaciones · Ciclo {{ c.ciclo }} · {{ c.periodo }}</div>
   <div><strong>{{ c.materia }}</strong> · Grupo {{ c.grupo }} · Docente: {{ c.docente }}</div>
   <div>Cerrada el {{ acta.cerrada_en|date:"d/m/Y H:i" }} por {{ c.cerrada_por }}</div></div>
   <div class="qr">{{ qr|safe }}</div></div>
-<table><thead><tr><th>#</th><th>Matrícula</th><th>Alumno</th><th>Calif.</th><th>Faltas</th><th>Ver.</th><th>Enterado</th></tr></thead><tbody>
+<div class="tabla-ancha"><table><thead><tr><th>#</th><th>Matrícula</th><th>Alumno</th><th>Calif.</th><th>Faltas</th><th>Ver.</th><th>Enterado</th></tr></thead><tbody>
 {% for r in c.alumnos %}<tr><td class="n">{{ forloop.counter }}</td><td>{{ r.matricula }}</td><td>{{ r.alumno }}</td><td class="n"><strong>{{ r.calificacion }}</strong></td><td class="n">{{ r.faltas }}</td><td class="n">{{ r.version }}</td>
 <td>{% if r.acuse == "EXPRESO" %}Portal + código{% elif r.acuse == "TACITO" %}Tácito{% elif r.acuse == "PRESENCIAL" %}Presencial{% elif r.estado == "RESUELTA" %}Resuelto por coordinación{% else %}–{% endif %}</td></tr>{% endfor %}
-</tbody></table>
+</tbody></table></div>
 {% if rectificadas %}<p><strong>Nota:</strong> {{ rectificadas }} calificación(es) de esta acta tienen rectificación posterior registrada en el sistema.</p>{% endif %}
 <p>Folio: <strong>{{ acta.folio }}</strong><br>Huella SHA-256 del acta: <span class="hash">{{ acta.hash_contenido }}</span><br>
 Verificar autenticidad: {{ url }}</p>

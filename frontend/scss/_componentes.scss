@@ -149,3 +149,62 @@ $estados: (
 }
 kbd { background: var(--upn-marca); color: #{$crema}; }
 [data-bs-theme="dark"] kbd { background: #{$crema}; color: #{$barro}; }
+
+// ---------- Barra del sistema en celulares y tabletas (igual que el portal) ----------
+.barra-upn {
+  > .container-lg { flex-wrap: wrap; }
+  .navbar-brand { flex: 1 1 0; min-width: 0; margin-right: .5rem; }
+  .navbar-brand > .d-flex { min-width: 0; }
+  .controles { flex: none; }
+  .navbar-toggler {
+    width: 44px; height: 44px; padding: 0; border-radius: 14px;
+    display: grid; place-items: center; box-shadow: none !important;
+    &[aria-expanded="true"] { background: var(--upn-cabecera-texto); .navbar-toggler-icon { filter: invert(1); } }
+  }
+  @include media-breakpoint-down(lg) {
+    .navbar-collapse { flex-basis: 100%; }
+    .navbar-nav { margin-top: .6rem; padding-top: .3rem; border-top: 2px solid var(--upn-borde-fuerte); }
+    .nav-link { padding: .85rem .25rem !important; border-bottom: 1px solid var(--bs-border-color); font-size: 1.05rem; }
+    .nav-item:last-child .nav-link { border-bottom: 0; }
+    .dropdown-menu { border: 0; background: transparent; padding: 0 0 .5rem 1.6rem; }
+    .dropdown-item { padding: .7rem .25rem; color: var(--upn-cabecera-texto); }
+  }
+  @media (max-width: 400px) {
+    .navbar-brand .logo-upn { width: 44px; }
+    .navbar-brand .titulo { font-size: 1.1rem; }
+    .btn-tema { width: 40px; height: 40px; }
+  }
+}
+
+// ---------- Tablas en teléfonos: cada renglón es una tarjeta ----------
+@include media-breakpoint-down(sm) {
+  .tabla-scroll:has(> table.apilable) { overflow-x: visible; }
+  .tabla-scroll > table.apilable {
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    tbody tr { display: block; padding: .8rem 1rem; border-bottom: 1px solid var(--bs-border-color); }
+    tbody tr:last-child { border-bottom: 0; }
+    tbody td {
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+      padding: .3rem 0 !important; border: 0; text-align: right !important; background: transparent !important;
+      &::before { content: attr(data-label); flex: none; max-width: 45%; text-align: left;
+                  font-family: $headings-font-family; font-weight: 700; font-size: .85rem; color: var(--bs-secondary-color); }
+      &:not([data-label])::before { content: none; }
+      // la primera columna es el título de la tarjeta
+      &:first-child { display: block; text-align: left !important; font-weight: 700; font-size: 1.05rem;
+                      padding-bottom: .4rem !important; &::before { content: none; } }
+      &.celda-completa, &:not([data-label]) { justify-content: flex-start; text-align: left !important; }
+      &.text-end { justify-content: flex-end; }
+    }
+  }
+  // Captura: el nombre arriba y los campos a lo ancho
+  .tabla-scroll > table.tabla-captura.apilable tbody {
+    tr { display: flex; flex-direction: column; }
+    td:nth-child(3) { order: -1; font-weight: 700; font-size: 1.05rem; justify-content: flex-start; text-align: left !important; &::before { content: none; } }
+    td:first-child { display: none !important; }
+    input.calif, input.faltas { width: 7rem; max-width: 7rem; }
+    input.obs { max-width: 60%; }
+    .d-inline-block { display: block !important; }
+  }
+  .barra-guardar { margin-inline: -.75rem; padding-inline: .75rem; #btn-guardar { width: 100%; } }
+}
+code { overflow-wrap: anywhere; word-break: break-word; }

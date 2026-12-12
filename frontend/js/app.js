@@ -166,7 +166,7 @@
           if (!r.ok) return;
           const doc = new DOMParser().parseFromString(await r.text(), "text/html");
           const nuevo = doc.getElementById(seccion.id);
-          if (nuevo) seccion.innerHTML = nuevo.innerHTML;
+          if (nuevo) { seccion.innerHTML = nuevo.innerHTML; iniciarTablasApilables(seccion); }
           if (marca) marca.textContent = "Actualizado " + new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
         } catch (e) { /* sin conexión: se reintenta en el siguiente ciclo */ }
       }
@@ -290,6 +290,26 @@
     $$('[data-bs-toggle="tooltip"]').forEach((el) => new bootstrap.Tooltip(el));
   }
 
+  /* ---------- 13. Tablas apilables en teléfonos ----------
+   * Copia el texto de cada encabezado a sus celdas (data-label). En pantallas chicas el CSS
+   * convierte cada renglón en una tarjeta: "Encabezado ...... valor". */
+  function iniciarTablasApilables(raiz = document) {
+    $$(".tabla-scroll > table", raiz).forEach((tabla) => {
+      const titulos = $$("thead th", tabla).map((th) => th.textContent.trim().replace(/\s+/g, " "));
+      if (titulos.length < 3) return;
+      tabla.classList.add("apilable");
+      $$("tbody tr", tabla).forEach((tr) => {
+        let col = 0;
+        $$(":scope > td", tr).forEach((td) => {
+          if (td.colSpan > 1) td.classList.add("celda-completa");
+          else if (titulos[col] && titulos[col] !== "#") td.dataset.label = titulos[col];
+          col += td.colSpan || 1;
+        });
+      });
+    });
+  }
+  window.iniciarTablasApilables = iniciarTablasApilables;
+
   document.addEventListener("DOMContentLoaded", () => {
     iniciarTema();
     mostrarMensajesDjango();
@@ -303,5 +323,6 @@
     iniciarCaptura();
     iniciarSaludo();
     iniciarTooltips();
+    iniciarTablasApilables();
   });
 })();

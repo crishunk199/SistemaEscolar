@@ -2,8 +2,8 @@
 {% block contenido %}
 <p><a href="{% url 'panel' %}">← Panel</a></p>
 <h1>Maestros</h1>
-<div class="rejilla" style="grid-template-columns:minmax(260px,380px) 1fr">
-<div class="tarjeta">
+<div class="row g-3 align-items-start">
+<div class="col-lg-5"><div class="tarjeta">
   <h2 style="margin-top:0">Nuevo maestro</h2>
   <form method="post">{% csrf_token %}
     <label>Usuario</label><input type="text" name="usuario" required placeholder="ej. jperez">
@@ -14,11 +14,11 @@
     <label>Contraseña <span class="sutil">(vacía = se genera)</span></label><input type="text" name="contrasena">
     <p><button type="submit">Crear</button></p>
   </form>
-</div>
-<div class="tabla-scroll"><table>
+</div></div>
+<div class="col-lg-7"><div class="tabla-scroll"><table>
   <thead><tr><th>Maestro</th><th>Usuario</th><th class="num">Materias</th></tr></thead>
   <tbody>{% for m in maestros %}<tr><td>{{ m }}</td><td>{{ m.usuario.username }}</td><td class="num">{{ m.asignaciones.count }}</td></tr>
   {% empty %}<tr><td colspan="3">Aún no hay maestros.</td></tr>{% endfor %}</tbody>
-</table></div>
+</table></div></div>
 </div>
 {% endblock %}

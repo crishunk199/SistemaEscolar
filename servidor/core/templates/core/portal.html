@@ -15,9 +15,33 @@ a{color:#4A2418}a:hover{color:#000}
 .motivo{display:block;width:100%;height:auto}
 html{scroll-behavior:smooth}
 #acceso{scroll-margin-top:24px}
+@media (max-width:960px){section,#acceso{scroll-margin-top:88px}}
 input:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #9C3E25;outline-offset:2px}
 .olvido summary{list-style:none}.olvido summary::-webkit-details-marker{display:none}
 @media (max-width:640px){.portal-h1{font-size:44px!important}}
+/* ---- Cabecera: en pantallas chicas, menú desplegable ---- */
+.pc-boton{display:none}
+@media (max-width:960px){
+  .pc{position:sticky;top:0;z-index:50}
+  .pc-fila{padding:10px 16px!important;flex-wrap:wrap!important;gap:0!important}
+  .pc-logo{height:52px!important;width:60px!important}
+  .pc-titulo{font-size:22px!important}
+  .pc-lugar{font-size:14px!important}
+  .pc-marca{gap:10px!important;flex:1}
+  .pc-boton{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:14px;border:2px solid #4A2418;background:transparent;color:#4A2418;cursor:pointer}
+  .pc-boton .pc-cerrar{display:none}
+  .pc-boton[aria-expanded="true"]{background:#4A2418;color:#F2E6D0}
+  .pc-boton[aria-expanded="true"] .pc-abrir{display:none}
+  .pc-boton[aria-expanded="true"] .pc-cerrar{display:block}
+  .pc-menu{display:none!important;flex-basis:100%;flex-direction:column;align-items:stretch!important;gap:0!important;padding:8px 0 6px;margin-top:10px;border-top:2px solid #4A2418}
+  .pc-menu.abierto{display:flex!important}
+  .pc-menu a{padding:14px 4px!important;border-bottom:1px solid #E6D5BC;font-size:18px}
+  .pc-menu a.pc-entrar{margin-top:12px;text-align:center;border-bottom:0}
+}
+@media (max-width:380px){.pc-lugar{display:none}.pc-titulo{font-size:20px!important}}
+/* Títulos de sección: no deben salirse en teléfonos chicos */
+h2{overflow-wrap:break-word}
+@media (max-width:480px){h2{font-size:30px!important;line-height:1.15!important}.portal-h1{font-size:38px!important}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -25,22 +49,26 @@ input:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3
 <!-- Diseño: lienzo «Portal UPN Huejutla · Chililico». Motivos reconstruidos de piezas reales de Chililico. -->
 <div style="width: 100%; min-height: 100vh; background: #F2E6D0; color: #4A2418; font-family: 'Nunito Sans', system-ui, sans-serif">
 <svg aria-hidden="true" viewBox="0 0 1728 40" preserveAspectRatio="xMidYMid meet" style="display: block; width: 100%; height: auto; background: #3E1F15"><defs><pattern id="zz-top" x="0" width="48" height="40" patternUnits="userSpaceOnUse"><rect width="48" height="40" fill="#3E1F15"></rect><path d="M0 3 H48 M0 9 H48 M0 31 H48 M0 37 H48" stroke="#F2E6D0" stroke-width="2.4"></path><path d="M0 25 L24.0 15 L48 25" fill="none" stroke="#F2E6D0" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"></path></pattern></defs><rect width="1728" height="40" fill="url(#zz-top)"></rect></svg>
-<header style="background: #F2E6D0; border-bottom: 2px solid #4A2418">
-<div style="max-width: 1240px; margin: 0 auto; padding: 14px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px">
-<a href="#inicio" style="display: flex; align-items: center; gap: 14px; text-decoration: none">
-<span class="portal-logo" style="display:block;height:76px;width:90px">{% include "core/_logo_upn.html" %}</span>
-<span style="display: flex; flex-direction: column; gap: 2px; line-height: 1.1">
-<span style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 800; font-size: 32px; color: #4A2418">Unidad Huejutla</span>
-<span style="font-size: 18px; font-weight: 500; color: #5B3A2C">Chililico, Huejutla, Hidalgo</span>
+<header class="pc" style="background: #F2E6D0; border-bottom: 2px solid #4A2418">
+<div class="pc-fila" style="max-width: 1240px; margin: 0 auto; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px 32px">
+<a href="#inicio" class="pc-marca" style="display: flex; align-items: center; gap: 14px; text-decoration: none; min-width: 0">
+<span class="portal-logo pc-logo" style="display:block;height:76px;width:90px;flex:none">{% include "core/_logo_upn.html" %}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; line-height: 1.1; min-width: 0">
+<span class="pc-titulo" style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 800; font-size: 32px; color: #4A2418">Unidad Huejutla</span>
+<span class="pc-lugar" style="font-size: 18px; font-weight: 500; color: #5B3A2C">Chililico, Huejutla, Hidalgo</span>
 </span>
 </a>
-<nav aria-label="Principal" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; font-size: 17px; font-weight: 500">
+<button type="button" class="pc-boton" aria-expanded="false" aria-controls="menu-portal" aria-label="Abrir menú">
+<svg class="pc-abrir" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+<svg class="pc-cerrar" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+<nav id="menu-portal" class="pc-menu" aria-label="Principal" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; font-size: 17px; font-weight: 500">
 <a href="#inicio" style="text-decoration: none; padding: 10px 0">Inicio</a>
 <a href="#modulos" style="text-decoration: none; padding: 10px 0">Servicios</a>
 <a href="#motivos" style="text-decoration: none; padding: 10px 0">Motivos</a>
 <a href="#identidad" style="text-decoration: none; padding: 10px 0">Nuestra identidad</a>
 <a href="#contacto" style="text-decoration: none; padding: 10px 0">Contacto</a>
-<a href="#acceso" style="text-decoration: none; padding: 12px 22px; border-radius: 999px; background: #4A2418; color: #F2E6D0; font-weight: 700">Iniciar sesión</a>
+<a href="#acceso" class="pc-entrar" style="text-decoration: none; padding: 12px 22px; border-radius: 999px; background: #4A2418; color: #F2E6D0; font-weight: 700">Iniciar sesión</a>
 </nav>
 </div>
 </header>
@@ -232,5 +260,20 @@ input:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3
 </div>
 </footer>
 </div>
+<script>
+  // Menú del portal en celulares: abrir/cerrar y cerrar al elegir una sección
+  (function () {
+    var btn = document.querySelector(".pc-boton"), menu = document.getElementById("menu-portal");
+    if (!btn || !menu) return;
+    function poner(abierto) {
+      menu.classList.toggle("abierto", abierto);
+      btn.setAttribute("aria-expanded", abierto ? "true" : "false");
+      btn.setAttribute("aria-label", abierto ? "Cerrar menú" : "Abrir menú");
+    }
+    btn.addEventListener("click", function () { poner(btn.getAttribute("aria-expanded") !== "true"); });
+    menu.addEventListener("click", function (e) { if (e.target.closest("a")) poner(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") poner(false); });
+  })();
+</script>
 </body>
 </html>
