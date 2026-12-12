@@ -1,0 +1,53 @@
+// ============================================================
+//  Pantalla de inicio de sesión (dos paneles con ilustración)
+// ============================================================
+.pagina-acceso {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, #{mezcla(var(--upn-acento), 22%, transparent)}, transparent 60%),
+    linear-gradient(135deg, #{mezcla(var(--upn-marca), 80%, white)} 0%, var(--upn-marca) 55%, #{mezcla(var(--upn-marca), 70%, black)} 100%);
+  [data-bs-theme="dark"] & {
+    background:
+      radial-gradient(1000px 500px at 85% -10%, #{mezcla(var(--upn-acento), 10%, transparent)}, transparent 60%),
+      linear-gradient(135deg, #0a1120 0%, #{mezcla(var(--upn-marca), 45%, #060a14)} 60%, #05080f 100%);
+  }
+}
+
+.acceso {
+  max-width: 980px; border-radius: 1.25rem; overflow: hidden; position: relative;
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), 0 10px 20px -10px rgba(0,0,0,.3);
+
+  .escena {
+    color: #fff; padding: 2rem 2rem 1.6rem; min-height: 460px;
+    display: flex; flex-direction: column; justify-content: center;
+    background: linear-gradient(160deg, #{mezcla(var(--upn-marca), 70%, white)} 0%, var(--upn-marca) 100%);
+    [data-bs-theme="dark"] & {
+      background: linear-gradient(160deg, #{mezcla(var(--upn-marca), 55%, #101b33)} 0%, #{mezcla(var(--upn-marca), 40%, #070c18)} 100%);
+    }
+    svg { width: 100%; max-width: 470px; margin: 0 auto; display: block; }
+  }
+  .formulario { background: var(--bs-card-bg, var(--bs-body-bg)); padding: 2.2rem 2rem; }
+  .saludo span { font-size: 1.15rem; color: var(--bs-secondary-color); }
+  .saludo strong { font-size: 1.8rem; color: var(--upn-enlace); }
+  .campo-linea {
+    border: 0; border-bottom: 1.5px solid var(--bs-border-color); border-radius: 0; background: transparent; padding-left: .1rem;
+    &:focus { box-shadow: none; border-bottom-color: var(--upn-enlace); }
+  }
+  .btn-tema-esquina { position: absolute; top: .9rem; right: .9rem; z-index: 2; color: var(--bs-secondary-color); border-color: var(--bs-border-color); background: var(--bs-card-bg, var(--bs-body-bg)); }
+
+  @include media-breakpoint-down(md) {
+    .escena { min-height: 0; padding: 1.2rem; svg { max-width: 300px; } }
+    .formulario { padding: 1.6rem 1.2rem; }
+    .btn-tema-esquina { color: #fff; background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.35); }
+  }
+}
+
+// Ilustración: día / noche y animaciones
+.dia { transition: opacity .4s; }
+.noche { opacity: 0; transition: opacity .4s; }
+[data-bs-theme="dark"] { .dia { opacity: 0; } .noche { opacity: 1; } }
+.estrella { animation: titilar 3s ease-in-out infinite;
+  &:nth-child(2n) { animation-delay: 1.2s; } &:nth-child(3n) { animation-delay: 2.1s; } }
+@keyframes titilar { 50% { opacity: .25; } }
+.nube { animation: flotar 9s ease-in-out infinite alternate; &.b { animation-duration: 12s; } }
+@keyframes flotar { to { transform: translateX(14px); } }

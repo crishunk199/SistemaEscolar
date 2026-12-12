@@ -13,21 +13,28 @@
   <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="publicar_nuevas" value="1"><button style="margin-left:.6rem">Publicarlas y avisar</button></form></div>
 {% endif %}
 
-<h2>Por materia</h2>
-<div class="tabla-scroll"><table>
+<div class="d-flex flex-wrap align-items-center gap-2 mt-4 mb-2">
+  <h2 class="m-0 me-auto">Por materia</h2>
+  <small id="hora-act" class="text-body-secondary"><i class="bi bi-arrow-repeat me-1"></i>Se actualiza solo cada minuto</small>
+  <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" placeholder="Filtrar materia, grupo o docente" data-filtrar="#tabla-materias" aria-label="Filtrar"></div>
+</div>
+<div id="seccion-materias" data-autorefresco="60" data-marca-hora="#hora-act">
+<div class="tabla-scroll"><table id="tabla-materias">
 <thead><tr><th>Materia · grupo</th><th class="num">Esperando enterado</th><th class="num">Enterado</th><th class="num">Tácito</th><th class="num">En revisión</th><th class="num">Escaladas</th><th>Acta</th></tr></thead>
 <tbody>{% for f in filas %}
 <tr><td>{{ f.asig.materia }} · {{ f.asig.grupo }}<div class="sutil">{{ f.asig.maestro }}</div></td>
   <td class="num">{{ f.c.PUBLICADA|default:0 }}</td><td class="num">{{ f.c.ENTERADO|default:0 }}</td><td class="num">{{ f.c.ENTERADO_TACITO|default:0 }}</td>
   <td class="num">{{ f.c.EN_REVISION|default:0 }}</td><td class="num">{{ f.c.ESCALADA|default:0 }}</td>
-  <td>{% if f.acta %}<a href="{% url 'ver_acta' f.acta.folio %}">Cerrada ✔</a>
-      {% elif f.lista %}<form method="post" action="{% url 'cerrar_acta' f.asig.id periodo.id %}" onsubmit="return confirm('¿Cerrar el acta? Las calificaciones quedarán definitivas.')">{% csrf_token %}<button style="padding:.3rem .7rem">Cerrar acta</button></form>
-      {% else %}<span class="sutil">{{ f.pendientes }} pendiente(s)</span>{% endif %}</td></tr>
+  <td>{% if f.acta %}<a class="etiqueta ok" href="{% url 'ver_acta' f.acta.folio %}"><i class="bi bi-patch-check me-1"></i>Cerrada · ver acta</a>
+      {% elif f.lista %}<form method="post" action="{% url 'cerrar_acta' f.asig.id periodo.id %}" data-confirmar-titulo="Cerrar acta de {{ f.asig.materia }} {{ f.asig.grupo }}" data-confirmar="Las calificaciones quedarán DEFINITIVAS. Después solo se podrán cambiar con una rectificación autorizada.">{% csrf_token %}<button class="btn btn-sm btn-acento"><i class="bi bi-lock me-1"></i>Cerrar acta</button></form>
+      {% else %}<span class="etiqueta pendiente">{{ f.pendientes }} pendiente{{ f.pendientes|pluralize }}</span>{% endif %}</td></tr>
 {% endfor %}</tbody></table></div>
+</div>
 
 {% if escaladas %}<h2>Inconformidades escaladas (resuelve coordinación)</h2>
 <div class="tabla-scroll"><table><thead><tr><th>Alumno</th><th>Materia</th><th>Calificación</th><th>Desde</th><th></th></tr></thead><tbody>
-{% for s in escaladas %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }}</td><td>{{ s.calificacion.valor }}</td><td>{{ s.creada|date:"d/m/Y" }}</td><td><a class="boton" style="padding:.3rem .7rem" href="{% url 'resolver_escalada' s.id %}">Resolver</a></td></tr>{% endfor %}
+{% for s in escaladas %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }}</td><td>{{ s.calificacion.valor }}</td><td>{{ s.creada|date:"d/m/Y" }}</td><td><a class="btn btn-sm btn-primary" href="{% url 'resolver_escalada' s.id %}">Resolver</a></td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 
 {% if revisiones_vencidas %}<h2>Revisiones sin respuesta del docente (plazo vencido)</h2>

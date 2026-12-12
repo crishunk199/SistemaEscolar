@@ -1,154 +1,97 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="{{ COLOR_PRIMARIO }}">
 <title>{% block titulo %}{{ NOMBRE_ESCUELA }}{% endblock %}</title>
 <script>
-  // Aplica el tema antes de pintar la página (evita el parpadeo blanco en modo oscuro)
+  // Tema antes de pintar (evita el parpadeo): lo guardado o la preferencia del dispositivo
   (function () {
     var t = null;
     try { t = localStorage.getItem("tema"); } catch (e) {}
-    if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
-    document.documentElement.dataset.tema = t;
+    if (t !== "dark" && t !== "light") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.bsTheme = t;
   })();
 </script>
-<style>
-  /* ---------- Colores de la institución (se cambian en la configuración del servidor) ---------- */
-  :root {
-    --marca: {{ COLOR_PRIMARIO }};
-    --acento: {{ COLOR_ACENTO }};
-
-    --fondo: #f3f5fa;
-    --superficie: #ffffff;
-    --superficie-2: #f7f9fc;
-    --tinta: #172033;
-    --gris: #5d6779;
-    --borde: #dfe4ee;
-    --rojo: #b3261e;
-    --rojo-suave: #fbeaea;
-    --ambar: #8a5a00;
-    --ambar-suave: #fff3d6;
-    --exito: #1e6b45;
-    --exito-suave: #e3f3ea;
-    --boton: var(--marca);
-    --boton-texto: #ffffff;
-    --enlace: var(--marca);
-    --marca-suave: color-mix(in srgb, var(--marca) 9%, var(--superficie));
-    --cabecera: var(--marca);
-    --sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
-    --verde: var(--enlace);          /* nombres anteriores, para compatibilidad */
-    --verde-claro: var(--marca-suave);
-    color-scheme: light;
-  }
-  [data-tema="oscuro"] {
-    --fondo: #0c1322;
-    --superficie: #141d31;
-    --superficie-2: #19243c;
-    --tinta: #e6ebf5;
-    --gris: #9ba7bd;
-    --borde: #27324b;
-    --rojo: #ff8a80;
-    --rojo-suave: #3a1d22;
-    --ambar: #ffd27a;
-    --ambar-suave: #3a2e12;
-    --exito: #7fd6a4;
-    --exito-suave: #15301f;
-    --boton: color-mix(in srgb, var(--marca) 60%, #5b8def);
-    --enlace: color-mix(in srgb, var(--marca) 30%, #a9c4ff);
-    --marca-suave: color-mix(in srgb, var(--marca) 35%, var(--superficie));
-    --cabecera: color-mix(in srgb, var(--marca) 55%, #070c18);
-    --sombra: 0 1px 2px rgba(0, 0, 0, .4);
-    color-scheme: dark;
-  }
-
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--tinta);
-         background:var(--fondo); line-height:1.45; transition: background .2s, color .2s; }
-  a { color: var(--enlace); }
-  header { background:var(--cabecera); color:#fff; padding:.7rem 1.2rem; display:flex; align-items:center; gap:1rem;
-           flex-wrap:wrap; border-bottom:3px solid var(--acento); }
-  header .marca { font-weight:700; font-size:1.05rem; margin-right:auto; display:flex; align-items:center; gap:.55rem; }
-  header .marca .sello { width:30px; height:30px; border-radius:50%; background:var(--acento); color:var(--cabecera);
-                         display:grid; place-items:center; font-size:.72rem; font-weight:800; letter-spacing:.02em; }
-  header a { color:#fff; text-decoration:none; opacity:.9; font-size:.95rem; white-space:nowrap; }
-  header a:hover { opacity:1; text-decoration:underline; }
-  main { max-width:1050px; margin:1.5rem auto; padding:0 1rem; }
-  h1 { font-size:1.5rem; margin:.2rem 0 1rem; }
-  h2 { font-size:1.15rem; margin:1.6rem 0 .6rem; }
-  .tarjeta { background:var(--superficie); border:1px solid var(--borde); border-radius:12px; padding:1.1rem 1.2rem;
-             margin-bottom:1rem; box-shadow:var(--sombra); }
-  .rejilla { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; }
-  .cifra { font-size:2rem; font-weight:700; color:var(--enlace); }
-  .sutil { color:var(--gris); font-size:.9rem; }
-  table { width:100%; border-collapse:collapse; background:var(--superficie); }
-  th, td { padding:.5rem .6rem; border-bottom:1px solid var(--borde); text-align:left; font-size:.95rem; }
-  th { background:var(--marca-suave); font-weight:600; }
-  td.num, th.num { text-align:center; }
-  .tabla-scroll { overflow-x:auto; border:1px solid var(--borde); border-radius:12px; box-shadow:var(--sombra); }
-  .boton, button { display:inline-block; background:var(--boton); color:var(--boton-texto); border:0; border-radius:8px;
-                   padding:.55rem 1rem; font-size:.95rem; cursor:pointer; text-decoration:none; font-family:inherit; }
-  .boton.secundario { background:transparent; color:var(--enlace); border:1px solid var(--enlace); }
-  .boton:hover, button:hover { filter:brightness(1.1); }
-  input[type=text], input[type=password], input[type=number], input[type=file], input[type=email], select, textarea {
-    padding:.5rem .6rem; border:1px solid var(--borde); border-radius:7px; font-size:.95rem; width:100%;
-    background:var(--superficie-2); color:var(--tinta); font-family:inherit; }
-  input:focus, select:focus, textarea:focus { outline:2px solid color-mix(in srgb, var(--enlace) 55%, transparent); outline-offset:1px; }
-  label { display:block; font-weight:600; margin:.7rem 0 .25rem; font-size:.92rem; }
-  code { background:var(--superficie-2); padding:.05rem .3rem; border-radius:4px; }
-  .mensajes { list-style:none; padding:0; margin:0 0 1rem; }
-  .mensajes li { padding:.6rem .9rem; border-radius:8px; margin-bottom:.4rem; }
-  .mensajes .success { background:var(--exito-suave); color:var(--exito); }
-  .mensajes .error { background:var(--rojo-suave); color:var(--rojo); }
-  .reprobada { color:var(--rojo); font-weight:700; }
-  .barra { height:8px; background:var(--borde); border-radius:4px; overflow:hidden; }
-  .barra span { display:block; height:100%; background:var(--acento); }
-  .etiqueta { display:inline-block; font-size:.78rem; padding:.1rem .55rem; border-radius:20px; background:var(--marca-suave);
-              color:var(--enlace); text-decoration:none; }
-  .etiqueta.cerrada { background:var(--superficie-2); color:var(--gris); border:1px solid var(--borde); }
-  .etiqueta.pendiente { background:var(--ambar-suave); color:var(--ambar); font-weight:600; }
-  .aviso { border-left:4px solid var(--acento); }
-
-  /* Botón de tema */
-  .tema-btn { background:transparent; border:1px solid rgba(255,255,255,.35); color:#fff; width:36px; height:36px;
-              border-radius:50%; padding:0; display:grid; place-items:center; }
-  .tema-btn svg { width:18px; height:18px; }
-
-  /* Teléfonos: todo en una línea, el nombre largo se recorta con "…" */
-  @media (max-width: 520px) {
-    header { gap:.6rem; padding:.6rem .8rem; flex-wrap:nowrap; }
-    header .marca { font-size:.95rem; min-width:0; }
-    header .marca .nombre { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    header .marca .sello { flex:none; width:26px; height:26px; font-size:.64rem; }
-    header a, header form button { font-size:.86rem !important; }
-    .tema-btn { width:32px; height:32px; flex:none; }
-  }
-  .tema-btn .sol { display:none; } [data-tema="oscuro"] .tema-btn .sol { display:block; } [data-tema="oscuro"] .tema-btn .luna { display:none; }
-</style>
+<link rel="stylesheet" href="{% static 'core/css/app.css' %}">
+<style>:root { --upn-marca: {{ COLOR_PRIMARIO }}; --upn-acento: {{ COLOR_ACENTO }}; }</style>
 {% block estilos %}{% endblock %}
 </head>
-<body>
+<body class="{% block clase_body %}{% endblock %}">
 {% block cabecera %}
-<header>
-  <span class="marca"><span class="sello">{{ SIGLAS_ESCUELA }}</span><span class="nombre">{{ NOMBRE_ESCUELA }}</span></span>
-  {% if user.is_authenticated %}
-    {% if user.is_staff %}<a href="{% url 'panel' %}">Panel</a><a href="{% url 'maestro_inicio' %}">Captura</a><a href="/administracion/">Administración</a>{% endif %}
-    <a href="{% url 'cambiar_contrasena' %}">Contraseña</a>
-    <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button style="background:transparent;padding:0;font-size:.95rem;opacity:.9;color:#fff">Salir</button></form>
-  {% endif %}
-  {% include "core/_boton_tema.html" %}
-</header>
+<nav class="navbar navbar-expand-md barra-upn sticky-top" data-bs-theme="dark">
+  <div class="container-lg">
+    <a class="navbar-brand" href="{% url 'inicio' %}"><span class="sello">{{ SIGLAS_ESCUELA }}</span><span class="nombre">{{ NOMBRE_ESCUELA }}</span></a>
+    <div class="d-flex align-items-center gap-2 order-md-last">
+      <button type="button" class="btn-tema" data-accion="tema" aria-label="Cambiar modo claro u oscuro" data-bs-toggle="tooltip" data-bs-title="Modo claro / oscuro">
+        <i class="bi bi-moon-stars"></i><i class="bi bi-sun"></i>
+      </button>
+      {% if user.is_authenticated %}
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      {% endif %}
+    </div>
+    {% if user.is_authenticated %}
+    <div class="collapse navbar-collapse" id="menu">
+      <ul class="navbar-nav ms-auto me-md-2">
+        {% if user.is_staff %}
+          <li class="nav-item"><a class="nav-link {% if '/panel' in request.path %}active{% endif %}" href="{% url 'panel' %}"><i class="bi bi-speedometer2 me-1"></i>Panel</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/maestro' in request.path %}active{% endif %}" href="{% url 'maestro_inicio' %}"><i class="bi bi-pencil-square me-1"></i>Captura</a></li>
+          <li class="nav-item"><a class="nav-link" href="/administracion/"><i class="bi bi-gear me-1"></i>Administración</a></li>
+        {% elif user.maestro %}
+          <li class="nav-item"><a class="nav-link active" href="{% url 'maestro_inicio' %}"><i class="bi bi-journal-check me-1"></i>Mis materias</a></li>
+        {% elif user.alumno %}
+          <li class="nav-item"><a class="nav-link active" href="{% url 'alumno_inicio' %}"><i class="bi bi-mortarboard me-1"></i>Mis calificaciones</a></li>
+        {% endif %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-person-circle me-1"></i>{{ user.first_name|default:user.username }}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end shadow">
+            <li><span class="dropdown-item-text small text-body-secondary">{{ user.get_full_name|default:user.username }}</span></li>
+            <li><a class="dropdown-item" href="{% url 'cambiar_contrasena' %}"><i class="bi bi-key me-2"></i>Cambiar contraseña</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}
+              <button class="dropdown-item text-danger" type="submit" data-sin-spinner="1"><i class="bi bi-box-arrow-right me-2"></i>Salir</button></form></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</nav>
 {% endblock %}
-<main>
-  {% block mensajes %}{% if messages %}<ul class="mensajes">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}{% endblock %}
+
+{% block mensajes %}
+{% if messages %}
+<div id="mensajes-servidor" hidden>{% for m in messages %}<div data-tipo="{% if m.tags == 'error' %}error{% elif m.tags == 'warning' %}warning{% elif m.tags == 'info' %}info{% else %}success{% endif %}">{{ m }}</div>{% endfor %}</div>
+<noscript><div class="container-lg mt-3">{% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}success{% endif %}">{{ m }}</div>{% endfor %}</div></noscript>
+{% endif %}
+{% endblock %}
+
+<main class="{% block clase_main %}container-lg py-4{% endblock %}">
   {% block contenido %}{% endblock %}
 </main>
-<script>
-  function cambiarTema() {
-    var nuevo = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
-    document.documentElement.dataset.tema = nuevo;
-    try { localStorage.setItem("tema", nuevo); } catch (e) {}
-  }
-</script>
+
+<!-- Ventana de confirmación reutilizable (formularios con data-confirmar) -->
+<div class="modal fade" id="modal-confirmar" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">¿Confirmar?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+      <div class="modal-body"><p class="mb-0"></p></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" data-accion="confirmar">Sí, continuar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+<script src="{% static 'core/js/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'core/js/app.js' %}"></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

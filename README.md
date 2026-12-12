@@ -144,6 +144,35 @@ Capturada ─publicar─► Publicada ─(alumno: contraseña + código al corre
    Linux `5 0 * * * cd /opt/SistemaEscolar/servidor && venv/bin/python manage.py aplicar_plazos`;
    Windows: Programador de tareas con `venv\Scripts\python manage.py aplicar_plazos`.
 
+## Diseño (frontend): Bootstrap + Sass + JavaScript
+
+```
+frontend/
+  scss/_variables.scss   colores UPN y ajustes de Bootstrap (se aplican ANTES de compilar Bootstrap)
+  scss/_marca.scss       variables CSS de marca y modo oscuro (cambiables sin recompilar)
+  scss/_componentes.scss botones, barra, etiquetas de estado, captura (mixins, @each, anidación)
+  scss/_compat.scss      clases de las plantillas anteriores heredando de Bootstrap con @extend
+  scss/_login.scss       pantalla de acceso con ilustración día/noche
+  js/app.js              interactividad (ver abajo)
+```
+
+El resultado compilado ya viene en `servidor/core/static/core/` (CSS, JS y fuentes de iconos), así que
+**el servidor no necesita Node**. Solo si cambias los `.scss` o `app.js`:
+
+```bash
+cd frontend
+npm install        # una vez (Bootstrap 5.3, Bootstrap Icons, Sass)
+npm run build      # compila scss/app.scss -> static/core/css/app.css y copia los JS
+npm run watch      # recompila solo mientras editas
+```
+
+**Qué hace `app.js`:** modo claro/oscuro recordado · avisos flotantes (toasts) · validación de formularios
+sin enviar · botón "Enviando…" que evita doble envío · ver/ocultar contraseña · campos que aparecen según
+la opción elegida · filtro instantáneo de tablas · ventana de confirmación (en lugar de `confirm()`) ·
+sección de seguimiento que se actualiza sola cada minuto · **captura de calificaciones con validación en vivo,
+promedio/reprobados al momento, Enter/↓ para avanzar, Ctrl+S y guardado sin recargar la página** ·
+saludo según la hora · menú desplegable en teléfonos.
+
 ## Respaldo (obligatorio)
 Toda la información está en `servidor/db.sqlite3`. No lo copies con el sistema encendido; usa:
 

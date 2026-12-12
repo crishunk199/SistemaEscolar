@@ -1,43 +1,55 @@
 {% extends "core/base.html" %}
+{% block titulo %}Mis calificaciones · {{ NOMBRE_ESCUELA }}{% endblock %}
 {% block contenido %}
-<h1>{{ alumno.nombre_completo }}</h1>
-<p class="sutil">Matrícula {{ alumno.matricula }}{% if alumno.grupo %} · Grupo {{ alumno.grupo }} · Ciclo {{ alumno.grupo.ciclo }}{% endif %}</p>
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+  <div class="rounded-circle bg-marca-suave text-marca d-grid fw-bold fs-4" style="width:56px;height:56px;place-items:center">{{ alumno.usuario.first_name|first }}{{ alumno.usuario.last_name|first }}</div>
+  <div class="me-auto">
+    <h1 class="mb-0">{{ alumno.nombre_completo }}</h1>
+    <div class="small text-body-secondary">Matrícula {{ alumno.matricula }}{% if alumno.grupo %} · Grupo {{ alumno.grupo }} · Ciclo {{ alumno.grupo.ciclo }}{% endif %}</div>
+  </div>
+  {% if b.periodos %}<a class="btn btn-outline-primary" href="{% url 'alumno_boleta' %}" target="_blank"><i class="bi bi-printer me-2"></i>Imprimir boleta</a>{% endif %}
+</div>
 
 {% for a in avisos %}
-  <div class="tarjeta aviso"><strong>{{ a.titulo }}</strong> <span class="sutil">· {{ a.publicado|date:"j M Y" }}</span><div>{{ a.texto|linebreaksbr }}</div></div>
+  <div class="alert bg-marca-suave border-0 aviso d-flex gap-2"><i class="bi bi-megaphone-fill text-marca"></i>
+    <div><strong>{{ a.titulo }}</strong> <span class="small text-body-secondary">· {{ a.publicado|date:"j M Y" }}</span><div>{{ a.texto|linebreaksbr }}</div></div></div>
 {% endfor %}
 
-<h2>Mis calificaciones</h2>
-{% if pendientes %}<div class="tarjeta aviso" style="border-left-color:#d9a400"><strong>Tienes {{ pendientes }} calificación(es) esperando tu enterado.</strong>
-  Ábrelas para confirmar que estás de acuerdo o pedir revisión antes de que venza el plazo.</div>{% endif %}
 {% if b.periodos %}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="tarjeta-cifra h-100"><div class="d-flex justify-content-between"><div><div class="small text-body-secondary">Promedio general</div><div class="cifra">{{ b.promedio_general|default:"–" }}</div></div><div class="icono"><i class="bi bi-trophy"></i></div></div></div></div>
+    <div class="col-6 col-md-3"><div class="tarjeta-cifra h-100"><div class="d-flex justify-content-between"><div><div class="small text-body-secondary">Materias</div><div class="cifra">{{ b.materias|length }}</div></div><div class="icono"><i class="bi bi-journal-bookmark"></i></div></div></div></div>
+    <div class="col-12 col-md-6"><div class="tarjeta-cifra h-100 {% if pendientes %}aviso{% endif %}">
+      {% if pendientes %}<div class="d-flex gap-3 align-items-center"><div class="icono" style="background:var(--bs-warning-bg-subtle);color:var(--bs-warning-text-emphasis)"><i class="bi bi-pen"></i></div>
+        <div><strong>{{ pendientes }} {% if pendientes == 1 %}calificación{% else %}calificaciones{% endif %} esperando tu enterado.</strong><div class="small text-body-secondary">Toca la materia para confirmar o pedir revisión antes de que venza el plazo.</div></div></div>
+      {% else %}<div class="d-flex gap-3 align-items-center"><div class="icono" style="background:var(--bs-success-bg-subtle);color:var(--bs-success-text-emphasis)"><i class="bi bi-check2-all"></i></div>
+        <div><strong>Estás al día.</strong><div class="small text-body-secondary">No tienes calificaciones pendientes de enterado.</div></div></div>{% endif %}
+    </div></div>
+  </div>
+
+  <h2>Mis calificaciones</h2>
   <div class="tabla-scroll">
   <table>
     <thead><tr><th>Materia</th>{% for p in b.periodos %}<th class="num">{{ p.nombre }}</th>{% endfor %}<th class="num">Promedio</th><th class="num">Faltas</th></tr></thead>
     <tbody>
     {% for m in b.materias %}
       <tr>
-        <td>{{ m.materia }}<div class="sutil">{{ m.maestro }}</div></td>
-        {% for c in m.celdas %}<td class="num {% if c and c.valor < 6 %}reprobada{% endif %}" {% if c.observaciones %}title="{{ c.observaciones }}"{% endif %}>{% if c %}<a href="{% url 'calificacion_alumno' c.id %}" style="color:inherit">{{ c.valor }}</a>
-          {% if c.estado == "PUBLICADA" %}<div><a class="etiqueta pendiente" href="{% url 'calificacion_alumno' c.id %}">Dar enterado</a></div>
-          {% elif c.estado == "EN_REVISION" or c.estado == "ESCALADA" %}<div><span class="etiqueta">En revisión</span></div>
-          {% elif c.estado == "ENTERADO" or c.estado == "ENTERADO_TACITO" or c.estado == "DEFINITIVA" or c.estado == "RESUELTA" %}<div class="sutil" title="{{ c.get_estado_display }}">✔</div>{% endif %}
-          {% else %}–{% endif %}</td>{% endfor %}
-        <td class="num"><strong {% if m.promedio and m.promedio < 6 %}class="reprobada"{% endif %}>{{ m.promedio|default:"–" }}</strong></td>
+        <td><div class="fw-semibold">{{ m.materia }}</div><div class="small text-body-secondary">{{ m.maestro }}</div></td>
+        {% for c in m.celdas %}<td class="num" {% if c.observaciones %}data-bs-toggle="tooltip" data-bs-title="{{ c.observaciones }}"{% endif %}>
+          {% if c %}<a href="{% url 'calificacion_alumno' c.id %}" class="text-decoration-none d-inline-flex flex-column align-items-center gap-1">
+            <span class="fs-5 fw-bold {% if c.valor < 6 %}reprobada{% endif %}">{{ c.valor }}</span>
+            {% if c.estado == "PUBLICADA" %}<span class="etiqueta pendiente"><i class="bi bi-pen me-1"></i>Dar enterado</span>
+            {% elif c.estado == "EN_REVISION" or c.estado == "ESCALADA" %}<span class="etiqueta revision"><i class="bi bi-hourglass-split me-1"></i>En revisión</span>
+            {% else %}<span class="etiqueta ok" title="{{ c.get_estado_display }}"><i class="bi bi-check2"></i></span>{% endif %}</a>
+          {% else %}<span class="text-body-secondary">–</span>{% endif %}</td>{% endfor %}
+        <td class="num"><strong class="{% if m.promedio and m.promedio < 6 %}reprobada{% endif %}">{{ m.promedio|default:"–" }}</strong></td>
         <td class="num">{{ m.faltas }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
-  <div class="tarjeta" style="margin-top:1rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
-    <div><div class="sutil">Promedio general</div><div class="cifra">{{ b.promedio_general|default:"–" }}</div></div>
-    <a class="boton secundario" href="{% url 'alumno_boleta' %}" target="_blank" style="margin-left:auto">Imprimir boleta</a>
-  </div>
-  {% for m in b.materias %}{% for c in m.celdas %}{% if c.observaciones %}
-    <p class="sutil"><strong>{{ m.materia }}, {{ c.periodo.nombre }}:</strong> {{ c.observaciones }}</p>
-  {% endif %}{% endfor %}{% endfor %}
 {% else %}
-  <div class="tarjeta">Todavía no hay calificaciones publicadas. Cuando la dirección las publique aparecerán aquí.</div>
+  <div class="text-center py-5 text-body-secondary"><i class="bi bi-hourglass display-5 d-block mb-3"></i>Todavía no hay calificaciones publicadas.<br>Cuando control escolar las publique aparecerán aquí y te llegará un correo.</div>
 {% endif %}
 {% endblock %}

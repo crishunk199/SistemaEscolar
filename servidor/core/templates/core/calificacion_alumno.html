@@ -21,17 +21,20 @@
 {% if puede %}
 <div class="tarjeta">
   <h2 style="margin-top:0">¿Estás de acuerdo con tu calificación?</h2>
-  <form method="post">{% csrf_token %}
-    <label style="font-weight:400"><input type="radio" name="tipo" value="enterado" checked onclick="document.getElementById('motivo').style.display='none'">
+  <form method="post" class="needs-validation" novalidate>{% csrf_token %}
+    <label style="font-weight:400"><input type="radio" class="form-check-input" name="tipo" value="enterado" checked>
       <strong>Sí, doy mi enterado.</strong> <span class="sutil">«{{ decl_enterado }}»</span></label>
-    <label style="font-weight:400"><input type="radio" name="tipo" value="revision" onclick="document.getElementById('motivo').style.display='block'">
+    <label style="font-weight:400"><input type="radio" class="form-check-input" name="tipo" value="revision">
       <strong>No, {% if escalaria %}quiero que lo revise coordinación{% else %}solicito revisión a mi docente{% endif %}.</strong></label>
-    <div id="motivo" style="display:none"><label>Motivo (explica qué crees que está mal)</label>
-      <textarea name="motivo" rows="4" style="width:100%;padding:.5rem;border:1px solid var(--borde);border-radius:6px" maxlength="2000"></textarea></div>
+    <div id="motivo" data-mostrar-si="tipo=revision"><label for="motivo-txt">Motivo (explica qué crees que está mal)</label>
+      <textarea id="motivo-txt" name="motivo" rows="4" maxlength="2000" minlength="10" data-requerido-si-visible></textarea>
+      <div class="invalid-feedback">Explica el motivo con al menos una frase.</div></div>
     <label>Confirma con tu contraseña</label>
-    <input type="password" name="contrasena" required autocomplete="current-password" style="max-width:320px">
+    <div class="input-group" style="max-width:340px"><input type="password" id="contra-acuse" name="contrasena" class="form-control" required autocomplete="current-password">
+      <button class="btn btn-outline-secondary" type="button" data-ver-contrasena="#contra-acuse" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+      <div class="invalid-feedback">Escribe tu contraseña.</div></div>
     <p class="sutil">Después te enviaremos un código de 6 dígitos a tu correo. Esto funciona como tu firma.</p>
-    <p><button type="submit">Continuar</button></p>
+    <p class="mt-3"><button type="submit" class="btn btn-primary"><i class="bi bi-envelope-check me-2"></i>Continuar y recibir código</button></p>
   </form>
 </div>
 {% elif cal.estado == "PUBLICADA" %}

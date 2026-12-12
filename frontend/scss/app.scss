@@ -1,0 +1,11 @@
+// ============================================================
+//  Hoja de estilos principal del Sistema Escolar
+//  Compilar:  cd frontend && npm install && npm run build
+// ============================================================
+@import "variables";                         // 1. nuestras variables (antes que Bootstrap)
+@import "bootstrap/scss/bootstrap";          // 2. Bootstrap completo, compilado con ellas
+@import "bootstrap-icons/font/bootstrap-icons"; // 3. iconos
+@import "marca";                             // 4. tokens de marca y modo oscuro
+@import "componentes";                       // 5. componentes propios
+@import "compat";                            // 6. clases de las plantillas anteriores
+@import "login";                             // 7. pantalla de acceso

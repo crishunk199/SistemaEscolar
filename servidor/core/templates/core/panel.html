@@ -1,44 +1,59 @@
 {% extends "core/base.html" %}
+{% block titulo %}Panel · {{ NOMBRE_ESCUELA }}{% endblock %}
 {% block contenido %}
 <h1>Panel de control escolar</h1>
 {% if not ciclo %}
-  <div class="tarjeta">No hay ciclo escolar activo. Créalo en <a href="/administracion/core/cicloescolar/add/">Administración → Ciclos escolares</a> con sus periodos (trimestres).</div>
+  <div class="alert alert-warning d-flex gap-2"><i class="bi bi-exclamation-triangle-fill"></i><div>No hay ciclo escolar activo. Créalo en <a href="/administracion/core/cicloescolar/add/">Administración → Ciclos escolares</a> con sus periodos.</div></div>
 {% else %}
-<div class="rejilla">
-  <div class="tarjeta"><div class="sutil">Ciclo activo</div><div class="cifra">{{ ciclo }}</div></div>
-  <div class="tarjeta"><div class="sutil">Alumnos activos</div><div class="cifra">{{ total_alumnos }}</div></div>
-  <div class="tarjeta"><div class="sutil">Maestros</div><div class="cifra">{{ total_maestros }}</div></div>
-  <div class="tarjeta"><div class="sutil">Grupos</div><div class="cifra">{{ grupos|length }}</div></div>
+<div class="row g-3 mb-2">
+  {% for etiqueta, valor, icono in cifras %}
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100 d-flex justify-content-between align-items-start">
+    <div><div class="small text-body-secondary">{{ etiqueta }}</div><div class="cifra">{{ valor }}</div></div><div class="icono"><i class="bi {{ icono }}"></i></div></div></div>
+  {% endfor %}
 </div>
 
-<h2>Avance de captura</h2>
-<div class="tabla-scroll"><table>
-  <thead><tr><th>Periodo</th><th>Avance</th><th class="num">Capturadas</th><th class="num">Promedio escuela</th><th>Estado</th></tr></thead>
-  <tbody>{% for a in avance %}
-    <tr><td><a href="{% url 'seguimiento' a.periodo.id %}">{{ a.periodo.nombre }}</a><div class="sutil"><a href="{% url 'seguimiento' a.periodo.id %}">Enterados y actas →</a></div></td><td style="min-width:160px"><div class="barra"><span style="width:{{ a.pct }}%"></span></div><span class="sutil">{{ a.pct }}%</span></td>
-      <td class="num">{{ a.capturadas }} / {{ a.esperadas }}</td><td class="num">{{ a.promedio|default:"–" }}</td>
-      <td>{% if a.periodo.captura_abierta %}<span class="etiqueta">Captura abierta</span>{% else %}<span class="etiqueta cerrada">Cerrada</span>{% endif %}
-          {% if a.periodo.publicado %}<span class="etiqueta">Publicado</span>{% else %}<span class="etiqueta cerrada">Sin publicar</span>{% endif %}</td></tr>
-  {% endfor %}</tbody>
-</table></div>
-<p class="sutil">Para abrir/cerrar la captura o publicar un periodo a los alumnos: <a href="/administracion/core/periodo/">Administración → Periodos</a>.</p>
+<h2>Avance por periodo</h2>
+<div class="row g-3">
+{% for a in avance %}
+  <div class="col-md-6 col-xl-4"><div class="card h-100 shadow-sm"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+      <h3 class="h6 mb-0">{{ a.periodo.nombre }}</h3>
+      <div class="d-flex gap-1 flex-wrap justify-content-end">
+        <span class="etiqueta {% if a.periodo.captura_abierta %}ok{% else %}cerrada{% endif %}">{% if a.periodo.captura_abierta %}Captura abierta{% else %}Captura cerrada{% endif %}</span>
+        <span class="etiqueta {% if a.periodo.publicado %}{% else %}cerrada{% endif %}">{% if a.periodo.publicado %}Publicado{% else %}Sin publicar{% endif %}</span>
+      </div>
+    </div>
+    <div class="progress mb-1" role="progressbar" aria-valuenow="{{ a.pct }}" aria-valuemin="0" aria-valuemax="100" style="height:10px">
+      <div class="progress-bar" style="width:{{ a.pct }}%;background:var(--upn-acento)"></div></div>
+    <div class="d-flex justify-content-between small text-body-secondary mb-3"><span>{{ a.capturadas }} / {{ a.esperadas }} capturadas</span><span>Promedio {{ a.promedio|default:"–" }}</span></div>
+    <a class="btn btn-sm btn-primary" href="{% url 'seguimiento' a.periodo.id %}"><i class="bi bi-clipboard-check me-1"></i>Enterados y actas</a>
+    <a class="btn btn-sm btn-outline-secondary" href="/administracion/core/periodo/{{ a.periodo.id }}/change/"><i class="bi bi-sliders me-1"></i>Configurar</a>
+  </div></div></div>
+{% endfor %}
+</div>
 
-<h2>Grupos</h2>
-<div class="tabla-scroll"><table>
-  <thead><tr><th>Grupo</th><th>Turno</th><th class="num">Alumnos</th><th>Acciones</th></tr></thead>
+<div class="d-flex flex-wrap align-items-center gap-2 mt-4 mb-2">
+  <h2 class="m-0 me-auto">Grupos</h2>
+  <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" placeholder="Filtrar grupos" data-filtrar="#tabla-grupos" aria-label="Filtrar grupos"></div>
+</div>
+<div class="tabla-scroll"><table id="tabla-grupos">
+  <thead><tr><th>Grupo</th><th>Turno</th><th class="num">Alumnos</th><th class="text-end">Acciones</th></tr></thead>
   <tbody>{% for g in grupos %}
-    <tr><td>{{ g }}</td><td>{{ g.turno }}</td><td class="num">{{ g.n }}</td>
-      <td><a href="{% url 'boletas_grupo' g.id %}?todo=1" target="_blank">Boletas</a> · <a href="{% url 'exportar_grupo' g.id %}">Exportar a Excel (CSV)</a></td></tr>
+    <tr><td class="fw-semibold">{{ g }}</td><td>{{ g.turno }}</td><td class="num">{{ g.n }}</td>
+      <td class="text-end text-nowrap">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'boletas_grupo' g.id %}?todo=1" target="_blank"><i class="bi bi-printer me-1"></i>Boletas</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'exportar_grupo' g.id %}"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a></td></tr>
   {% endfor %}</tbody>
 </table></div>
 {% endif %}
 
 <h2>Herramientas</h2>
-<div class="rejilla">
-  <a class="tarjeta" href="{% url 'importar_alumnos' %}" style="text-decoration:none;color:inherit"><strong>Importar alumnos</strong><div class="sutil">Desde un archivo CSV de Excel</div></a>
-  <a class="tarjeta" href="{% url 'nuevo_maestro' %}" style="text-decoration:none;color:inherit"><strong>Dar de alta maestros</strong><div class="sutil">Crea su usuario y contraseña</div></a>
-  <a class="tarjeta" href="/administracion/core/asignacion/" style="text-decoration:none;color:inherit"><strong>Asignar materias</strong><div class="sutil">Qué maestro da qué materia a qué grupo</div></a>
-  <a class="tarjeta" href="{% url 'restablecer' %}" style="text-decoration:none;color:inherit"><strong>Restablecer contraseña</strong><div class="sutil">Alumno o maestro que la olvidó o quedó bloqueado</div></a>
-  <a class="tarjeta" href="/administracion/core/aviso/add/" style="text-decoration:none;color:inherit"><strong>Publicar aviso</strong><div class="sutil">Lo ven los alumnos al entrar</div></a>
+<div class="row g-3">
+  {% for url, titulo, desc, icono in herramientas %}
+  <div class="col-sm-6 col-lg-4"><a class="card h-100 shadow-sm text-decoration-none" href="{{ url }}"><div class="card-body d-flex gap-3">
+    <div class="tarjeta-cifra p-0 border-0 shadow-none bg-transparent"><div class="icono"><i class="bi {{ icono }}"></i></div></div>
+    <div><div class="fw-semibold text-body">{{ titulo }}</div><div class="small text-body-secondary">{{ desc }}</div></div></div></a></div>
+  {% endfor %}
 </div>
 {% endblock %}

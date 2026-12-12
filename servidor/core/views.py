@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
 from django.db.models import Avg, Count, Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import Alumno, Asignacion, Aviso, Calificacion, CicloEscolar, Grupo, Maestro, Periodo
@@ -96,13 +96,20 @@ def captura(request, asignacion_id, periodo_id):
                 "faltas": request.POST.get(f"faltas_{a_id}", "0") or "0",
                 "observaciones": request.POST.get(f"obs_{a_id}", ""),
             })
+        es_fetch = request.headers.get("X-Requested-With") == "fetch"  # guardado sin recargar (app.js)
         try:
             n, errores = guardar_calificaciones(request.user, asignacion, periodo, renglones)
-            messages.success(request, f"Se guardaron {n} calificaciones.")
             nombres = {r["alumno_id"]: r["nombre"] for r in lista_captura(asignacion, periodo)}
             for e in errores:
-                messages.error(request, f"{nombres.get(e['alumno_id'], e['alumno_id'])}: {e['error']}")
+                e["nombre"] = nombres.get(e["alumno_id"], str(e["alumno_id"]))
+            if es_fetch:
+                return JsonResponse({"ok": True, "guardadas": n, "errores": errores})
+            messages.success(request, f"Se guardaron {n} calificaciones.")
+            for e in errores:
+                messages.error(request, f"{e['nombre']}: {e['error']}")
         except ErrorCaptura as e:
+            if es_fetch:
+                return JsonResponse({"ok": False, "error": str(e)}, status=403)
             messages.error(request, str(e))
         return redirect("captura", asignacion_id=asignacion.id, periodo_id=periodo.id)
 
@@ -140,7 +147,22 @@ def panel(request):
             "pct": round(100 * capturadas / esperadas) if esperadas else 0,
             "promedio": round(prom, 1) if prom else None,
         })
+    from django.urls import reverse
     return render(request, "core/panel.html", {
+        "cifras": [
+            ("Ciclo activo", ciclo or "–", "bi-calendar3"),
+            ("Alumnos activos", Alumno.objects.filter(activo=True).count(), "bi-people"),
+            ("Maestros", Maestro.objects.count(), "bi-person-badge"),
+            ("Grupos", len(grupos), "bi-diagram-3"),
+        ],
+        "herramientas": [
+            (reverse("importar_alumnos"), "Importar alumnos", "Desde un archivo CSV de Excel", "bi-upload"),
+            (reverse("nuevo_maestro"), "Dar de alta maestros", "Crea su usuario y contraseña", "bi-person-plus"),
+            ("/administracion/core/asignacion/", "Asignar materias", "Qué maestro da qué materia a qué grupo", "bi-diagram-2"),
+            (reverse("restablecer"), "Restablecer contraseña", "Alumno o maestro que la olvidó o quedó bloqueado", "bi-key"),
+            ("/administracion/core/aviso/add/", "Publicar aviso", "Lo ven los alumnos al entrar", "bi-megaphone"),
+            ("/administracion/core/diainhabil/", "Días inhábiles", "Para calcular los plazos en días hábiles", "bi-calendar-x"),
+        ],
         "ciclo": ciclo,
         "grupos": grupos,
         "avance": avance,

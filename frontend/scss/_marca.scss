@@ -1,0 +1,38 @@
+// ============================================================
+//  Tokens de marca en variables CSS (no Sass) para que los colores
+//  se puedan cambiar SIN recompilar: el servidor las sobreescribe
+//  con ESCUELA_COLOR_PRIMARIO y ESCUELA_COLOR_ACENTO.
+// ============================================================
+:root {
+  --upn-marca: #{$upn-azul};
+  --upn-acento: #{$upn-dorado};
+}
+
+// Funciones Sass que producen color-mix() de CSS (mezclas en tiempo de ejecución)
+@function mezcla($a, $porcentaje, $b) {
+  @return color-mix(in srgb, #{$a} #{$porcentaje}, #{$b});
+}
+
+:root, [data-bs-theme="light"] {
+  --upn-boton:  var(--upn-marca);
+  --upn-enlace: var(--upn-marca);
+  --upn-cabecera: var(--upn-marca);
+  --upn-suave: #{mezcla(var(--upn-marca), 9%, white)};
+  --bs-body-bg: #f3f5fa;
+  --bs-tertiary-bg: #f7f9fc;
+}
+
+[data-bs-theme="dark"] {
+  --upn-boton:  #{mezcla(var(--upn-marca), 60%, #5b8def)};
+  --upn-enlace: #{mezcla(var(--upn-marca), 30%, #a9c4ff)};
+  --upn-cabecera: #{mezcla(var(--upn-marca), 55%, #070c18)};
+  --upn-suave: #{mezcla(var(--upn-marca), 35%, #141d31)};
+  --bs-body-bg: #0c1322;
+  --bs-body-color: #e6ebf5;
+  --bs-secondary-color: #9ba7bd;
+  --bs-tertiary-bg: #19243c;
+  --bs-border-color: #27324b;
+  --bs-card-bg: #141d31;
+  .card, .modal-content, .toast, .dropdown-menu { --bs-card-bg: #141d31; --bs-modal-bg: #141d31; --bs-toast-bg: #141d31; --bs-dropdown-bg: #141d31; }
+  .table { --bs-table-bg: #141d31; }
+}

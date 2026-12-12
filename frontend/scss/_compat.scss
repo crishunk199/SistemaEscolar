@@ -1,0 +1,33 @@
+// ============================================================
+//  Compatibilidad: las clases que ya usaban las plantillas
+//  (.tarjeta, .boton, .tabla-scroll, ...) ahora HEREDAN de los
+//  componentes de Bootstrap con @extend. Así no hubo que reescribir
+//  todas las páginas para que se vean con el nuevo diseño.
+// ============================================================
+.tarjeta { @extend .card; padding: 1.1rem 1.2rem; margin-bottom: 1rem; box-shadow: $box-shadow-sm; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.sutil { color: var(--bs-secondary-color); font-size: .9rem; }
+.reprobada { color: var(--bs-danger-text-emphasis); font-weight: 700; }
+.tabla-scroll {
+  @extend .table-responsive;
+  border: 1px solid var(--bs-border-color); border-radius: $border-radius-lg; box-shadow: $box-shadow-sm;
+  background: var(--bs-card-bg, var(--bs-body-bg));
+  > table { @extend .table; @extend .table-hover; @extend .align-middle; margin-bottom: 0; }
+  th { background: var(--upn-suave) !important; font-weight: 600; white-space: nowrap; }
+  td.num, th.num { text-align: center; }
+}
+.boton { @extend .btn; @extend .btn-primary; &.secundario { @extend .btn-outline-primary; } }
+
+main {
+  // botones e inputs "sin clase" de las plantillas viejas
+  button:not([class]), input[type=submit]:not([class]) { @extend .btn; @extend .btn-primary; }
+  input[type=text]:not([class]), input[type=password]:not([class]), input[type=number]:not([class]),
+  input[type=email]:not([class]), input[type=file]:not([class]), textarea:not([class]) { @extend .form-control; }
+  select:not([class]) { @extend .form-select; }
+  label:not([class]) { display: block; font-weight: 600; margin: .75rem 0 .3rem; font-size: .92rem; }
+  label:has(> input[type=radio]) { font-weight: 400; display: flex; gap: .5rem; align-items: flex-start; }
+  h1 { font-size: 1.55rem; font-weight: 700; margin: .2rem 0 1rem; }
+  h2 { font-size: 1.15rem; font-weight: 650; margin: 1.6rem 0 .7rem; }
+}
+.barra { @extend .progress; height: 8px; span { display: block; height: 100%; background: var(--upn-acento); } }
+.cerrada.etiqueta { background: var(--bs-secondary-bg-subtle); color: var(--bs-secondary-color) !important; }

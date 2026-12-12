@@ -1,172 +1,64 @@
 {% extends "core/base.html" %}
 {% block titulo %}Entrar · {{ NOMBRE_ESCUELA }}{% endblock %}
-{% block estilos %}
-<style>
-  body {
-    min-height: 100vh;
-    background:
-      radial-gradient(1200px 600px at 85% -10%, color-mix(in srgb, var(--acento) 22%, transparent), transparent 60%),
-      linear-gradient(135deg, color-mix(in srgb, var(--marca) 80%, #ffffff) 0%, var(--marca) 55%, color-mix(in srgb, var(--marca) 70%, #000) 100%);
-  }
-  [data-tema="oscuro"] body {
-    background:
-      radial-gradient(1000px 500px at 85% -10%, color-mix(in srgb, var(--acento) 10%, transparent), transparent 60%),
-      linear-gradient(135deg, #0a1120 0%, color-mix(in srgb, var(--marca) 45%, #060a14) 60%, #05080f 100%);
-  }
-  main { max-width: 980px; min-height: 100vh; margin: 0 auto; display: grid; place-items: center; padding: 1.5rem 1rem; }
-
-  .acceso { width: 100%; display: grid; grid-template-columns: 1.35fr 1fr; border-radius: 20px; overflow: hidden;
-            box-shadow: 0 30px 60px -20px rgba(0,0,0,.45), 0 10px 20px -10px rgba(0,0,0,.3); position: relative; }
-
-  /* ---- Panel izquierdo: ilustración ---- */
-  .escena { position: relative; padding: 2rem 2rem 1.6rem; color: #fff; display: flex; flex-direction: column; justify-content: center;
-            background: linear-gradient(160deg, color-mix(in srgb, var(--marca) 70%, #ffffff) 0%, var(--marca) 100%); min-height: 460px; }
-  [data-tema="oscuro"] .escena { background: linear-gradient(160deg, color-mix(in srgb, var(--marca) 55%, #101b33) 0%, color-mix(in srgb, var(--marca) 40%, #070c18) 100%); }
-  .escena svg { width: 100%; max-width: 470px; margin: 0 auto; display: block; }
-  .escena .lema { text-align: center; margin: 1rem 0 0; font-size: .95rem; opacity: .95; }
-  .escena .tip { position: absolute; left: 2rem; bottom: 1.1rem; font-size: .75rem; opacity: .8; }
-  .dia { transition: opacity .4s; } .noche { opacity: 0; transition: opacity .4s; }
-  [data-tema="oscuro"] .dia { opacity: 0; } [data-tema="oscuro"] .noche { opacity: 1; }
-  .estrella { animation: titilar 3s ease-in-out infinite; } .estrella:nth-child(2n) { animation-delay: 1.2s; } .estrella:nth-child(3n) { animation-delay: 2.1s; }
-  @keyframes titilar { 50% { opacity: .25; } }
-  .nube { animation: flotar 9s ease-in-out infinite alternate; } .nube.b { animation-duration: 12s; }
-  @keyframes flotar { to { transform: translateX(14px); } }
-  @media (prefers-reduced-motion: reduce) { .estrella, .nube { animation: none; } }
-
-  /* ---- Panel derecho: formulario ---- */
-  .formulario { background: var(--superficie); padding: 2.2rem 2rem; display: flex; flex-direction: column; justify-content: center; }
-  .saludo { margin: 0 0 1.4rem; line-height: 1.15; }
-  .saludo span { display: block; font-size: 1.15rem; color: var(--gris); }
-  .saludo strong { font-size: 1.75rem; color: var(--enlace); }
-  .caja { border: 1px solid var(--borde); border-radius: 14px; padding: 1.4rem 1.3rem 1.2rem; box-shadow: var(--sombra); background: var(--superficie); }
-  .caja h2 { margin: 0 0 1rem; font-size: 1.15rem; text-align: center; font-weight: 500; }
-  .caja h2 b { color: var(--enlace); }
-  .campo { margin-bottom: 1rem; }
-  .campo label { font-weight: 500; color: var(--gris); font-size: .85rem; margin: 0 0 .1rem; }
-  .campo input { border: 0; border-bottom: 1.5px solid var(--borde); border-radius: 0; background: transparent; padding: .45rem .1rem; font-size: 1rem; }
-  .campo input:focus { outline: none; border-bottom-color: var(--enlace); }
-  .olvido { display: block; text-align: right; font-size: .82rem; margin: -.3rem 0 1rem; color: var(--enlace); cursor: pointer; background: none; padding: 0; width: 100%; }
-  .ayuda-olvido { display: none; font-size: .82rem; background: var(--marca-suave); color: var(--tinta); border-radius: 8px; padding: .6rem .7rem; margin: -.4rem 0 1rem; }
-  .ayuda-olvido.visible { display: block; }
-  .entrar { width: 100%; padding: .7rem; font-size: 1.02rem; font-weight: 600; border-radius: 9px; }
-  .pie { text-align: center; font-size: .82rem; color: var(--gris); margin: 1rem 0 0; }
-  .error-login { background: var(--rojo-suave); color: var(--rojo); border-radius: 8px; padding: .55rem .7rem; font-size: .88rem; margin-bottom: .9rem; }
-  .esquina { position: absolute; top: .9rem; right: .9rem; z-index: 2; }
-  .esquina .tema-btn { border-color: var(--borde); color: var(--gris); background: var(--superficie); }
-
-  @media (max-width: 760px) {
-    .acceso { grid-template-columns: 1fr; }
-    .escena { min-height: 0; padding: 1.2rem 1.2rem 1rem; }
-    .escena svg { max-width: 300px; }
-    .escena .tip { display: none; }
-    .formulario { padding: 1.6rem 1.2rem; }
-    .esquina .tema-btn { background: rgba(255,255,255,.15); color: #fff; border-color: rgba(255,255,255,.35); }
-  }
-</style>
-{% endblock %}
-
+{% block clase_body %}pagina-acceso{% endblock %}
 {% block cabecera %}{% endblock %}
 {% block mensajes %}{% endblock %}
+{% block clase_main %}container d-flex align-items-center justify-content-center min-vh-100 py-4{% endblock %}
 
 {% block contenido %}
-<div class="acceso">
-  <div class="esquina">{% include "core/_boton_tema.html" %}</div>
+<div class="acceso row g-0 w-100">
+  <button type="button" class="btn-tema btn-tema-esquina" data-accion="tema" aria-label="Cambiar modo claro u oscuro">
+    <i class="bi bi-moon-stars"></i><i class="bi bi-sun"></i>
+  </button>
 
-  <section class="escena" aria-hidden="true">
-    <svg viewBox="0 0 480 330" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <clipPath id="circulo"><circle cx="240" cy="170" r="150"/></clipPath>
-        <linearGradient id="cieloDia" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#cfe2ff"/><stop offset="1" stop-color="#f6f1df"/>
-        </linearGradient>
-        <linearGradient id="cieloNoche" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#0a1430"/><stop offset="1" stop-color="#1b2d5a"/>
-        </linearGradient>
-        <radialGradient id="halo"><stop offset="0" style="stop-color:var(--acento)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--acento)" stop-opacity="0"/></radialGradient>
-      </defs>
-
-      <!-- nubes de fondo fuera del círculo -->
-      <g class="nube b" fill="#ffffff" opacity=".18">
-        <ellipse cx="78" cy="150" rx="34" ry="11"/><ellipse cx="95" cy="142" rx="18" ry="11"/>
-        <ellipse cx="412" cy="118" rx="30" ry="9"/><ellipse cx="398" cy="111" rx="15" ry="9"/>
-      </g>
-
-      <g clip-path="url(#circulo)">
-        <!-- cielo -->
-        <rect class="dia" x="80" y="10" width="320" height="320" fill="url(#cieloDia)"/>
-        <rect class="noche" x="80" y="10" width="320" height="320" fill="url(#cieloNoche)"/>
-        <!-- estrellas -->
-        <g class="noche" fill="#fff">
-          <circle class="estrella" cx="150" cy="70" r="1.6"/><circle class="estrella" cx="190" cy="48" r="1.2"/>
-          <circle class="estrella" cx="300" cy="60" r="1.5"/><circle class="estrella" cx="340" cy="95" r="1.1"/>
-          <circle class="estrella" cx="120" cy="120" r="1.2"/><circle class="estrella" cx="215" cy="100" r="1"/>
-          <circle class="estrella" cx="360" cy="140" r="1.4"/><circle class="estrella" cx="265" cy="38" r="1.1"/>
-          <path d="M318 74 l40 -22" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
-          <path d="M168 92 l28 -15" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>
-        </g>
-        <!-- sol / luna -->
-        <circle cx="272" cy="118" r="62" fill="url(#halo)"/>
-        <circle cx="272" cy="118" r="30" style="fill:var(--acento)"/>
-        <circle class="noche" cx="284" cy="108" r="27" fill="#14234a"/>
-        <!-- nubes -->
-        <g class="nube" fill="#fff">
-          <g class="dia" opacity=".95"><ellipse cx="190" cy="150" rx="38" ry="12"/><ellipse cx="206" cy="140" rx="20" ry="14"/><ellipse cx="180" cy="143" rx="14" ry="10"/></g>
-          <g class="noche" fill-opacity=".28"><ellipse cx="190" cy="150" rx="38" ry="12"/><ellipse cx="206" cy="140" rx="20" ry="14"/></g>
-        </g>
-        <!-- colinas -->
-        <path d="M60 250 C130 175 205 190 260 225 C300 250 330 238 420 205 L420 340 L60 340 Z" style="fill:color-mix(in srgb, var(--marca) 45%, #8fb0ff)"/>
-        <path d="M60 270 C140 230 200 250 250 262 C320 278 360 240 430 248 L430 340 L60 340 Z" style="fill:color-mix(in srgb, var(--marca) 70%, #5c80d6)"/>
-        <path d="M60 300 C150 270 260 290 430 282 L430 340 L60 340 Z" style="fill:var(--marca)"/>
-        <!-- libro abierto sobre la colina -->
-        <g transform="translate(196 226)">
-          <path d="M0 14 Q22 2 44 14 L44 30 Q22 19 0 30 Z" fill="#fff"/>
-          <path d="M44 14 Q66 2 88 14 L88 30 Q66 19 44 30 Z" fill="#eef2fb"/>
-          <path d="M44 14 L44 30" style="stroke:var(--acento)" stroke-width="2"/>
-          <path d="M8 16 Q22 9 36 16 M52 16 Q66 9 80 16" style="stroke:color-mix(in srgb, var(--marca) 40%, #9fb2d9)" stroke-width="1.3" fill="none"/>
-        </g>
-        <!-- árboles -->
-        <g style="fill:color-mix(in srgb, var(--marca) 85%, #000)">
-          <path d="M352 262 l9 -24 l9 24 z"/><path d="M366 266 l7 -18 l7 18 z"/><path d="M118 276 l8 -20 l8 20 z"/>
-        </g>
-      </g>
-      <!-- base -->
-      <g fill="#ffffff" opacity=".35">
-        <rect x="70" y="318" width="160" height="5" rx="2.5"/><rect x="246" y="318" width="70" height="5" rx="2.5"/>
-        <rect x="330" y="318" width="80" height="5" rx="2.5"/><rect x="110" y="304" width="40" height="4" rx="2"/>
-        <rect x="360" y="304" width="34" height="4" rx="2"/>
-      </g>
-    </svg>
-    <p class="lema">Consulta tus calificaciones y da tu enterado en línea</p>
-    <p class="tip">{{ NOMBRE_ESCUELA }}</p>
+  <section class="escena col-md-7" aria-hidden="true">
+    {% include "core/_ilustracion_acceso.html" %}
+    <p class="text-center mt-3 mb-0 opacity-75">Consulta tus calificaciones y da tu enterado en línea</p>
+    <p class="small opacity-75 mt-auto mb-0 d-none d-md-block"><i class="bi bi-building me-1"></i>{{ NOMBRE_ESCUELA }}</p>
   </section>
 
-  <section class="formulario">
-    <p class="saludo"><span>¡Hola!</span><strong id="saludo">Bienvenido(a)</strong></p>
-    <div class="caja">
-      <h2><b>Inicia sesión</b> en tu cuenta</h2>
-      {% if form.errors %}<div class="error-login">Usuario o contraseña incorrectos.</div>{% endif %}
-      {% for m in messages %}<div class="error-login">{{ m }}</div>{% endfor %}
-      <form method="post">{% csrf_token %}
-        <div class="campo">
-          <label for="id_username">Matrícula o usuario</label>
-          <input type="text" name="username" id="id_username" autofocus required autocomplete="username" value="{{ form.username.value|default:'' }}">
-        </div>
-        <div class="campo">
-          <label for="id_password">Contraseña</label>
-          <input type="password" name="password" id="id_password" required autocomplete="current-password">
-        </div>
-        <button type="button" class="olvido" onclick="document.getElementById('ayuda').classList.toggle('visible')">¿Olvidaste tu contraseña?</button>
-        <div id="ayuda" class="ayuda-olvido">Acude a control escolar con tu credencial: te darán una contraseña nueva y quitarán el bloqueo si lo hubiera.</div>
-        <button type="submit" class="entrar">Entrar</button>
-      </form>
-      <p class="pie">Alumnos: tu usuario es tu matrícula</p>
+  <section class="formulario col-md-5 d-flex flex-column justify-content-center">
+    <p class="saludo mb-4 lh-sm"><span class="d-block">¡Hola!</span><strong id="saludo">Bienvenido(a)</strong></p>
+
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h5 text-center mb-3 fw-normal"><b class="text-marca">Inicia sesión</b> en tu cuenta</h1>
+
+        {% if form.errors %}
+          <div class="alert alert-danger py-2 small d-flex gap-2"><i class="bi bi-exclamation-triangle-fill"></i>Usuario o contraseña incorrectos.</div>
+        {% endif %}
+        {% for m in messages %}
+          <div class="alert alert-warning py-2 small d-flex gap-2"><i class="bi bi-shield-lock-fill"></i>{{ m }}</div>
+        {% endfor %}
+
+        <form method="post" class="needs-validation" novalidate>{% csrf_token %}
+          <div class="mb-3">
+            <label for="id_username" class="form-label small text-body-secondary mb-0">Matrícula o usuario</label>
+            <input type="text" name="username" id="id_username" class="form-control campo-linea" autofocus required
+                   autocomplete="username" value="{{ form.username.value|default:'' }}">
+            <div class="invalid-feedback">Escribe tu matrícula o usuario.</div>
+          </div>
+          <div class="mb-2">
+            <label for="id_password" class="form-label small text-body-secondary mb-0">Contraseña</label>
+            <div class="input-group">
+              <input type="password" name="password" id="id_password" class="form-control campo-linea" required autocomplete="current-password">
+              <button class="btn btn-link text-body-secondary border-0" type="button" data-ver-contrasena="#id_password" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+              <div class="invalid-feedback">Escribe tu contraseña.</div>
+            </div>
+          </div>
+          <div class="text-end mb-3">
+            <a class="small" data-bs-toggle="collapse" href="#ayuda-olvido" role="button" aria-expanded="false">¿Olvidaste tu contraseña?</a>
+          </div>
+          <div class="collapse" id="ayuda-olvido">
+            <div class="alert bg-marca-suave border-0 small py-2">
+              <i class="bi bi-info-circle me-1"></i>Acude a control escolar con tu credencial: te darán una contraseña nueva y quitarán el bloqueo si lo hubiera.
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold"><i class="bi bi-box-arrow-in-right me-2"></i>Entrar</button>
+        </form>
+        <p class="text-center small text-body-secondary mt-3 mb-0">Alumnos: tu usuario es tu matrícula</p>
+      </div>
     </div>
   </section>
 </div>
-<script>
-  (function () {
-    var h = new Date().getHours();
-    document.getElementById("saludo").textContent = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
-  })();
-</script>
 {% endblock %}

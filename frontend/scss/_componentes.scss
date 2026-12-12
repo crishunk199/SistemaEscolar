@@ -1,0 +1,112 @@
+// ============================================================
+//  Componentes propios y ajustes a Bootstrap usando la marca.
+//  Usa anidación (&), mixins y @each de Sass.
+// ============================================================
+
+// Mixin: botón con color dinámico de marca
+@mixin boton-marca($fondo, $texto: #fff) {
+  --bs-btn-color: #{$texto};
+  --bs-btn-bg: #{$fondo};
+  --bs-btn-border-color: #{$fondo};
+  --bs-btn-hover-color: #{$texto};
+  --bs-btn-hover-bg: #{mezcla($fondo, 86%, black)};
+  --bs-btn-hover-border-color: #{mezcla($fondo, 86%, black)};
+  --bs-btn-active-bg: #{mezcla($fondo, 78%, black)};
+  --bs-btn-active-border-color: #{mezcla($fondo, 78%, black)};
+  --bs-btn-disabled-bg: #{$fondo};
+  --bs-btn-disabled-border-color: #{$fondo};
+  --bs-btn-focus-shadow-rgb: 47, 95, 179;
+}
+
+.btn-primary { @include boton-marca(var(--upn-boton)); }
+.btn-outline-primary {
+  --bs-btn-color: var(--upn-enlace);
+  --bs-btn-border-color: var(--upn-enlace);
+  --bs-btn-hover-bg: var(--upn-boton);
+  --bs-btn-hover-border-color: var(--upn-boton);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--upn-boton);
+}
+.btn-acento { @include boton-marca(var(--upn-acento), #1b1300); }
+
+a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
+  color: var(--upn-enlace);
+  &:hover { color: #{mezcla(var(--upn-enlace), 80%, black)}; }
+}
+.text-marca { color: var(--upn-enlace) !important; }
+.bg-marca-suave { background: var(--upn-suave) !important; }
+
+.form-control, .form-select {
+  &:focus {
+    border-color: var(--upn-enlace);
+    box-shadow: 0 0 0 .22rem #{mezcla(var(--upn-enlace), 25%, transparent)};
+  }
+}
+.form-check-input:checked { background-color: var(--upn-boton); border-color: var(--upn-boton); }
+
+// ---------- Barra superior ----------
+.barra-upn {
+  background: var(--upn-cabecera);
+  border-bottom: 3px solid var(--upn-acento);
+  .navbar-brand { font-weight: 700; display: flex; align-items: center; gap: .55rem; min-width: 0; }
+  .navbar-brand .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-link { color: rgba(255,255,255,.85); &:hover, &.active { color: #fff; } }
+}
+.sello {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--upn-acento); color: var(--upn-cabecera);
+  font-size: .7rem; font-weight: 800; letter-spacing: .02em;
+}
+.btn-tema {
+  width: 38px; height: 38px; padding: 0; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  color: #fff; border: 1px solid rgba(255,255,255,.35); background: transparent;
+  &:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .bi-sun { display: none; }
+  [data-bs-theme="dark"] & { .bi-sun { display: inline; } .bi-moon-stars { display: none; } }
+}
+
+// ---------- Tarjetas de cifras ----------
+.cifra { font-size: 2rem; font-weight: 700; color: var(--upn-enlace); line-height: 1.1; }
+.tarjeta-cifra {
+  border: 1px solid var(--bs-border-color); border-radius: $border-radius-lg; padding: 1rem 1.1rem;
+  background: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: $box-shadow-sm;
+  .icono { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+           background: var(--upn-suave); color: var(--upn-enlace); font-size: 1.2rem; }
+}
+
+// ---------- Etiquetas de estado de calificación ----------
+$estados: (
+  "pendiente": (var(--bs-warning-bg-subtle), var(--bs-warning-text-emphasis)),
+  "ok":        (var(--bs-success-bg-subtle), var(--bs-success-text-emphasis)),
+  "revision":  (var(--bs-info-bg-subtle),    var(--bs-info-text-emphasis)),
+  "cerrada":   (var(--bs-secondary-bg-subtle), var(--bs-secondary-color)),
+);
+.etiqueta {
+  display: inline-block; font-size: .76rem; font-weight: 600; padding: .18rem .6rem; border-radius: 50rem;
+  background: var(--upn-suave); color: var(--upn-enlace); text-decoration: none !important;
+  @each $nombre, $par in $estados {
+    &.#{$nombre} { background: nth($par, 1); color: nth($par, 2) !important; }
+  }
+}
+
+.aviso { border-left: 4px solid var(--upn-acento) !important; }
+
+// ---------- Captura de calificaciones ----------
+.tabla-captura {
+  input.calif { max-width: 6rem; text-align: center; font-weight: 600; }
+  input.faltas { max-width: 5rem; text-align: center; }
+  tr.cambiada td:first-child { box-shadow: inset 3px 0 0 var(--upn-acento); }
+  .baja { color: var(--bs-danger); }
+}
+.barra-guardar {
+  position: sticky; bottom: 0; z-index: 10;
+  background: color-mix(in srgb, var(--bs-body-bg) 88%, transparent);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid var(--bs-border-color);
+}
+
+// ---------- Utilidades ----------
+.fila-oculta { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

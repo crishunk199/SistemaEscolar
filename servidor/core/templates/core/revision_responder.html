@@ -10,12 +10,13 @@
 </div>
 {% if sol.estado == "ABIERTA" %}
 <div class="tarjeta" style="max-width:560px">
-  <form method="post">{% csrf_token %}
-    <label style="font-weight:400"><input type="radio" name="accion" value="ratificar" checked onclick="document.getElementById('nv').style.display='none'"> <strong>Ratificar</strong> la calificación</label>
-    <label style="font-weight:400"><input type="radio" name="accion" value="modificar" onclick="document.getElementById('nv').style.display='block'"> <strong>Modificar</strong> la calificación</label>
-    <div id="nv" style="display:none"><label>Calificación nueva</label><input type="number" name="nuevo_valor" step="0.1" min="5" max="10" style="max-width:140px"></div>
+  <form method="post" class="needs-validation" novalidate>{% csrf_token %}
+    <label style="font-weight:400"><input type="radio" class="form-check-input" name="accion" value="ratificar" checked> <strong>Ratificar</strong> la calificación</label>
+    <label style="font-weight:400"><input type="radio" class="form-check-input" name="accion" value="modificar"> <strong>Modificar</strong> la calificación</label>
+    <div id="nv" data-mostrar-si="accion=modificar"><label for="nuevo">Calificación nueva</label><input type="number" id="nuevo" name="nuevo_valor" step="0.1" min="5" max="10" style="max-width:140px" data-requerido-si-visible>
+    <div class="invalid-feedback">Escribe una calificación de 5 a 10.</div></div>
     <label>Respuesta motivada para el alumno (obligatoria)</label>
-    <textarea name="respuesta" rows="4" required style="width:100%;padding:.5rem;border:1px solid var(--borde);border-radius:6px"></textarea>
+    <textarea name="respuesta" rows="4" required></textarea><div class="invalid-feedback">La respuesta motivada es obligatoria.</div>
     <p class="sutil">El alumno recibirá tu respuesta y podrá dar su enterado o pedir que coordinación lo revise.</p>
     <p><button type="submit">Enviar respuesta</button></p>
   </form>
