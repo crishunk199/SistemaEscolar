@@ -11,13 +11,15 @@
     <i class="bi bi-moon-stars"></i><i class="bi bi-sun"></i>
   </button>
 
-  <section class="escena col-md-7" aria-hidden="true">
+  <section class="escena col-md-7 position-relative" aria-hidden="true">
     {% include "core/_ilustracion_acceso.html" %}
     <p class="text-center mt-3 mb-0 opacity-75">Consulta tus calificaciones y da tu enterado en línea</p>
-    <p class="small opacity-75 mt-auto mb-0 d-none d-md-block"><i class="bi bi-building me-1"></i>{{ NOMBRE_ESCUELA }}</p>
+    <p class="text-center small mb-0 opacity-50">Ilustración inspirada en la alfarería de Chililico, Huejutla</p>
+    <p class="small opacity-75 mb-0 d-none d-md-block position-absolute bottom-0 start-0 p-4"><i class="bi bi-building me-1"></i>{{ NOMBRE_ESCUELA }}</p>
   </section>
 
   <section class="formulario col-md-5 d-flex flex-column justify-content-center">
+    <div class="logo-acceso mb-4">{% include "core/_logo_upn.html" %}</div>
     <p class="saludo mb-4 lh-sm"><span class="d-block">¡Hola!</span><strong id="saludo">Bienvenido(a)</strong></p>
 
     <div class="card shadow-sm">

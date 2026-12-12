@@ -24,7 +24,7 @@
     [data-bs-theme="dark"] & {
       background: linear-gradient(160deg, #{mezcla(var(--upn-marca), 55%, #101b33)} 0%, #{mezcla(var(--upn-marca), 40%, #070c18)} 100%);
     }
-    svg { width: 100%; max-width: 470px; margin: 0 auto; display: block; }
+    svg { width: 100%; max-width: 540px; margin: 0 auto; display: block; }
   }
   .formulario { background: var(--bs-card-bg, var(--bs-body-bg)); padding: 2.2rem 2rem; }
   .saludo span { font-size: 1.15rem; color: var(--bs-secondary-color); }
@@ -51,3 +51,6 @@
 @keyframes titilar { 50% { opacity: .25; } }
 .nube { animation: flotar 9s ease-in-out infinite alternate; &.b { animation-duration: 12s; } }
 @keyframes flotar { to { transform: translateX(14px); } }
+
+.logo-acceso { max-width: 190px; width: 100%; .logo-upn { width: 100%; } }
+@include media-breakpoint-down(md) { .logo-acceso { max-width: 130px; margin-inline: auto; } .saludo { text-align: center; } }

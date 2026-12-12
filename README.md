@@ -87,8 +87,11 @@ Para que sea accesible desde internet instala `cloudflared` **en esa misma PC** 
 Esa PC debe quedarse encendida.
 
 **Apariencia:** modo claro y oscuro (botón luna/sol; respeta la preferencia del teléfono o PC y se recuerda).
-Colores institucionales: `ESCUELA_COLOR_PRIMARIO` (por defecto azul `#0b2c5f`), `ESCUELA_COLOR_ACENTO`
-(por defecto dorado `#c9a227`) y `ESCUELA_SIGLAS` (por defecto `UPN`). Ajústalos a los tonos oficiales de tu institución.
+Identidad: logotipo oficial de la UPN (barra superior, inicio de sesión, boletas y actas), su azul oficial
+`#005cab` como color principal y, como acento, el rojo del barro de **Chililico, Huejutla** (`#b5452b`).
+La ilustración del inicio de sesión (cántaro, xumo y pajarito esgrafiados sobre petate) está inspirada en esa
+alfarería; se genera con `frontend/ilustracion_chililico.py`. Colores configurables con `ESCUELA_COLOR_PRIMARIO`
+y `ESCUELA_COLOR_ACENTO`.
 
 **Variables de configuración:** `ESCUELA_NOMBRE`, `ESCUELA_HOSTS`, `ESCUELA_SECRET_KEY`, `ESCUELA_DEBUG` (0 en producción), `ESCUELA_HTTPS` (1 si solo se entra por https).
 

@@ -1,15 +1,15 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Acta {{ c.materia }} {{ c.grupo }}</title>
+{% load static %}<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Acta {{ c.materia }} {{ c.grupo }}</title>
 <style>
   @page { size: letter; margin: 1.5cm; }
   body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color:#111; max-width: 18.6cm; margin: 0 auto; }
-  h1 { font-size: 14pt; margin: 0; } .enc { display:flex; justify-content:space-between; gap:1rem; border-bottom:2px solid #1f6f5c; padding-bottom:.5rem; margin:1rem 0; }
-  table { width:100%; border-collapse:collapse; } th, td { border:1px solid #888; padding:4px 6px; } th { background:#e6f2ee; } td.n { text-align:center; }
+  h1 { font-size: 14pt; margin: 0; } .enc { display:flex; justify-content:space-between; gap:1rem; border-bottom:3px solid #005cab; box-shadow:0 2px 0 #b5452b; align-items:center; padding-bottom:.5rem; margin:1rem 0; }
+  table { width:100%; border-collapse:collapse; } th, td { border:1px solid #888; padding:4px 6px; } th { background:#e5eef8; } td.n { text-align:center; }
   .qr svg { width: 3.2cm; height: 3.2cm; } .hash { font-family: monospace; font-size: 8pt; word-break: break-all; }
   .firmas { display:flex; justify-content:space-around; margin-top:2.5cm; text-align:center; } .firmas div { border-top:1px solid #111; width:6cm; padding-top:.3rem; }
   .no-imprimir { text-align:center; margin:1rem; } @media print { .no-imprimir { display:none; } }
 </style></head><body>
 <div class="no-imprimir"><button onclick="window.print()">Imprimir (tamaño carta)</button></div>
-<div class="enc"><div><h1>{{ c.escuela }}</h1><div>Acta de calificaciones · Ciclo {{ c.ciclo }} · {{ c.periodo }}</div>
+<div class="enc"><img src="{% static 'core/img/logo-upn.svg' %}" alt="UPN" style="height:2.4cm"><div style="flex:1"><h1>{{ c.escuela }}</h1><div>Acta de calificaciones · Ciclo {{ c.ciclo }} · {{ c.periodo }}</div>
   <div><strong>{{ c.materia }}</strong> · Grupo {{ c.grupo }} · Docente: {{ c.docente }}</div>
   <div>Cerrada el {{ acta.cerrada_en|date:"d/m/Y H:i" }} por {{ c.cerrada_por }}</div></div>
   <div class="qr">{{ qr|safe }}</div></div>

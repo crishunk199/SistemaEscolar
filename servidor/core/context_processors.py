@@ -13,6 +13,6 @@ def escuela(request):
     return {
         "NOMBRE_ESCUELA": settings.NOMBRE_ESCUELA,
         "SIGLAS_ESCUELA": settings.SIGLAS_ESCUELA[:6],
-        "COLOR_PRIMARIO": _color(settings.COLOR_PRIMARIO, "#0b2c5f"),
-        "COLOR_ACENTO": _color(settings.COLOR_ACENTO, "#c9a227"),
+        "COLOR_PRIMARIO": _color(settings.COLOR_PRIMARIO, "#005cab"),
+        "COLOR_ACENTO": _color(settings.COLOR_ACENTO, "#b5452b"),
     }

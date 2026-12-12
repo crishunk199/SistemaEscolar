@@ -14,6 +14,7 @@
     document.documentElement.dataset.bsTheme = t;
   })();
 </script>
+<link rel="icon" type="image/svg+xml" href="{% static 'core/img/isotipo-upn.svg' %}">
 <link rel="stylesheet" href="{% static 'core/css/app.css' %}">
 <style>:root { --upn-marca: {{ COLOR_PRIMARIO }}; --upn-acento: {{ COLOR_ACENTO }}; }</style>
 {% block estilos %}{% endblock %}
@@ -22,7 +23,7 @@
 {% block cabecera %}
 <nav class="navbar navbar-expand-md barra-upn sticky-top" data-bs-theme="dark">
   <div class="container-lg">
-    <a class="navbar-brand" href="{% url 'inicio' %}"><span class="sello">{{ SIGLAS_ESCUELA }}</span><span class="nombre">{{ NOMBRE_ESCUELA }}</span></a>
+    <a class="navbar-brand" href="{% url 'inicio' %}">{% include "core/_isotipo_upn.html" %}<span class="nombre">{{ NOMBRE_ESCUELA }}</span></a>
     <div class="d-flex align-items-center gap-2 order-md-last">
       <button type="button" class="btn-tema" data-accion="tema" aria-label="Cambiar modo claro u oscuro" data-bs-toggle="tooltip" data-bs-title="Modo claro / oscuro">
         <i class="bi bi-moon-stars"></i><i class="bi bi-sun"></i>
