@@ -40,7 +40,7 @@ paso "Preparando base de datos"
 venv/bin/python manage.py migrate -v0
 if ! venv/bin/python manage.py shell -v0 -c "from core.models import Alumno; import sys; sys.exit(0 if Alumno.objects.exists() else 1)" 2>/dev/null; then
   echo "Base vacía: cargando datos de prueba"
-  venv/bin/python manage.py datos_demo
+  venv/bin/python manage.py datos_demo | sed -n '/^Listo/,$p'   # oculta los avisos de prueba
 fi
 
 # ---------- 3. cloudflared
@@ -64,7 +64,7 @@ limpiar() {
   kill "${PID_TUN:-}" "${PID_SRV:-}" "${PID_CORREO:-}" 2>/dev/null || true
   pkill -P $$ 2>/dev/null || true
   wait 2>/dev/null || true
-  echo "Listo. La dirección pública ya no funciona."
+  echo "Listo. El sistema quedó apagado."
 }
 trap limpiar EXIT INT TERM
 
@@ -77,32 +77,53 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
+# Pide un túnel rápido a Cloudflare. Devuelve 0 y deja la dirección en $URL si lo consigue.
+abrir_tunel() {
+  kill "${PID_TUN:-}" 2>/dev/null || true
+  : >"$LOG_TUN"
+  cloudflared tunnel --no-autoupdate --url "http://localhost:$PUERTO" >"$LOG_TUN" 2>&1 &
+  PID_TUN=$!
+  URL=""
+  for _ in $(seq 1 45); do
+    URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG_TUN" | head -1 || true)
+    [ -n "$URL" ] && return 0
+    kill -0 "$PID_TUN" 2>/dev/null || break
+    sleep 1
+  done
+  kill "$PID_TUN" 2>/dev/null || true
+  PID_TUN=""
+  return 1
+}
+
+explicar_fallo() {
+  if grep -q "429" "$LOG_TUN"; then
+    echo -e "${AMARILLO}Cloudflare está limitando los túneles gratuitos (error 429). No es problema de tu VM.${NORMAL}"
+  else
+    echo -e "${AMARILLO}No se pudo abrir el túnel. Últimas líneas:${NORMAL}"; tail -3 "$LOG_TUN"
+  fi
+}
+
 paso "Abriendo túnel de Cloudflare (tarda unos segundos)"
-cloudflared tunnel --no-autoupdate --url "http://localhost:$PUERTO" >"$LOG_TUN" 2>&1 &
-PID_TUN=$!
-URL=""
-for _ in $(seq 1 45); do
-  URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$LOG_TUN" | head -1 || true)
-  [ -n "$URL" ] && break
-  kill -0 "$PID_TUN" 2>/dev/null || break
-  sleep 1
+for espera in 20 60 0; do
+  abrir_tunel && break
+  explicar_fallo
+  [ "$espera" -gt 0 ] && { echo "Reintentando en $espera segundos..."; sleep "$espera"; }
 done
-if [ -z "$URL" ]; then
-  echo -e "${ROJO}No se obtuvo la dirección del túnel. Revisa que la VM tenga internet.${NORMAL}"
-  tail -20 "$LOG_TUN"; exit 1
-fi
 
 IP_LOCAL=$(hostname -I 2>/dev/null | awk '{print $1}')
-cat <<EOF
-
-$(echo -e "${VERDE}")================================================================
-   EL SISTEMA ESTÁ EN INTERNET
-================================================================$(echo -e "${NORMAL}")
+echo -e "\n${VERDE}================================================================"
+if [ -n "$URL" ]; then
+  echo "   EL SISTEMA ESTÁ EN INTERNET"
+else
+  echo "   EL SISTEMA ESTÁ FUNCIONANDO EN TU RED LOCAL"
+fi
+echo -e "================================================================${NORMAL}"
+cat <<FIN
 
   Dirección pública (celular con datos, cualquier PC):
-      $URL
+      ${URL:-(todavía no hay; se reintenta sola cada 3 minutos)}
 
-  En tu red local (wifi de casa / escuela):
+  En tu red local (PC o celular conectados al mismo wifi):
       http://$IP_LOCAL:$PUERTO
 
   Programa de maestros -> "Dirección del servidor": usa la pública
@@ -113,14 +134,16 @@ $(echo -e "${VERDE}")===========================================================
       Maestro    mtra.lopez / maestro123
       Alumno     26001 / alumno123
 
-$(echo -e "${AMARILLO}")  OJO: cualquiera con esta dirección puede entrar con esos usuarios.
-  La dirección cambia cada vez y deja de funcionar al cerrar esto.$(echo -e "${NORMAL}")
+FIN
+echo -e "${AMARILLO}  OJO: cualquiera con la dirección pública puede entrar con esos usuarios."
+echo -e "  La dirección cambia cada vez y deja de funcionar al cerrar esto.${NORMAL}"
+cat <<FIN
 
   Sin servidor de correo configurado, los correos (avisos y CÓDIGOS
   de confirmación del enterado) aparecen aquí abajo.
 
   Ctrl+C para apagar todo.
-EOF
+FIN
 
 # Muestra los correos de prueba (códigos de confirmación) en esta ventana
 if [ -z "${ESCUELA_SMTP_SERVIDOR:-}" ]; then
@@ -128,7 +151,20 @@ if [ -z "${ESCUELA_SMTP_SERVIDOR:-}" ]; then
   PID_CORREO=$!
 fi
 
-# Mantener vivo y avisar si algo se cae
-while kill -0 "$PID_SRV" 2>/dev/null && kill -0 "$PID_TUN" 2>/dev/null; do sleep 5; done
-echo -e "${ROJO}Algo se detuvo inesperadamente. Últimas líneas:${NORMAL}"
-tail -5 "$LOG_SRV"; tail -5 "$LOG_TUN"
+# Mantener vivo: si no hay túnel, reintentar cada 3 minutos; si el servidor se cae, avisar
+ULTIMO_INTENTO=$(date +%s)
+while kill -0 "$PID_SRV" 2>/dev/null; do
+  sleep 5
+  if [ -n "$URL" ] && ! kill -0 "${PID_TUN:-0}" 2>/dev/null; then
+    echo -e "\n${AMARILLO}El túnel se cerró. Se reintentará en 3 minutos (la red local sigue funcionando).${NORMAL}"
+    URL=""; ULTIMO_INTENTO=$(date +%s)
+  fi
+  if [ -z "$URL" ] && [ $(( $(date +%s) - ULTIMO_INTENTO )) -ge 180 ]; then
+    ULTIMO_INTENTO=$(date +%s)
+    if abrir_tunel; then
+      echo -e "\n${VERDE}  ¡Ya hay dirección pública!  $URL${NORMAL}\n"
+    fi
+  fi
+done
+echo -e "${ROJO}El servidor se detuvo inesperadamente. Últimas líneas:${NORMAL}"
+tail -5 "$LOG_SRV"
