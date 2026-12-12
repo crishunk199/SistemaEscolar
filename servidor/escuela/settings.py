@@ -34,6 +34,10 @@ CSRF_TRUSTED_ORIGINS = [
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 NOMBRE_ESCUELA = os.environ.get("ESCUELA_NOMBRE", "Escuela de Ejemplo")
+# Colores institucionales (por defecto: azul y dorado tipo UPN). Ajusta a los tonos oficiales de tu institución.
+COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#0b2c5f")
+COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#c9a227")
+SIGLAS_ESCUELA = os.environ.get("ESCUELA_SIGLAS", "UPN")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

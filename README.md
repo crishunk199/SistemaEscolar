@@ -86,6 +86,10 @@ Edita `servidor/iniciar_servidor.bat` (nombre de la escuela y `ESCUELA_HOSTS` co
 Para que sea accesible desde internet instala `cloudflared` **en esa misma PC** apuntando a `http://localhost:8000` (el servidor solo confía en el túnel si corre en la misma computadora).
 Esa PC debe quedarse encendida.
 
+**Apariencia:** modo claro y oscuro (botón luna/sol; respeta la preferencia del teléfono o PC y se recuerda).
+Colores institucionales: `ESCUELA_COLOR_PRIMARIO` (por defecto azul `#0b2c5f`), `ESCUELA_COLOR_ACENTO`
+(por defecto dorado `#c9a227`) y `ESCUELA_SIGLAS` (por defecto `UPN`). Ajústalos a los tonos oficiales de tu institución.
+
 **Variables de configuración:** `ESCUELA_NOMBRE`, `ESCUELA_HOSTS`, `ESCUELA_SECRET_KEY`, `ESCUELA_DEBUG` (0 en producción), `ESCUELA_HTTPS` (1 si solo se entra por https).
 
 ## 4. Uso durante el ciclo escolar
