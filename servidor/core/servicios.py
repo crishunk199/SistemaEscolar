@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from .models import Alumno, Asignacion, Calificacion, Periodo
+from .models import Alumno, Asignacion, Calificacion, HistorialCalificacion, Periodo
 
 
 class ErrorCaptura(Exception):
@@ -72,6 +72,9 @@ def lista_captura(asignacion, periodo):
             "valor": str(c.valor) if c else "",
             "faltas": c.faltas if c else 0,
             "observaciones": c.observaciones if c else "",
+            "estado": c.estado if c else "",
+            "estado_texto": c.get_estado_display() if c else "Sin capturar",
+            "bloqueada": bool(c and c.estado in Calificacion.BLOQUEADAS),
         })
     return filas
 
@@ -98,6 +101,10 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
     if not periodo.captura_abierta and not es_admin(user):
         raise ErrorCaptura(f"La captura del {periodo.nombre} está cerrada")
 
+    bloqueadas = dict(
+        Calificacion.objects.filter(asignacion=asignacion, periodo=periodo, estado__in=Calificacion.BLOQUEADAS)
+        .values_list("alumno_id", "estado")
+    )
     ids_validos = set(
         Alumno.objects.filter(grupo=asignacion.grupo, activo=True).values_list("id", flat=True)
     )
@@ -113,8 +120,24 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
                 errores.append({"alumno_id": alumno_id, "error": "El alumno no pertenece al grupo"})
                 continue
             valor = str(r.get("valor", "")).strip()
+            if alumno_id in bloqueadas:
+                # Publicada o posterior: el programa reenvía la fila tal cual; solo es error si intentan cambiarla
+                actual = Calificacion.objects.get(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo)
+                try:
+                    cambio_valor = valor == "" or _a_decimal(valor) != actual.valor
+                    cambio_faltas = int(r.get("faltas") or 0) != actual.faltas
+                except (ErrorCaptura, ValueError):
+                    cambio_valor, cambio_faltas = True, False
+                if cambio_valor or cambio_faltas:
+                    errores.append({"alumno_id": alumno_id, "error": (
+                        "Ya está publicada; solo puede cambiarse respondiendo una solicitud de revisión "
+                        "o con una rectificación de control escolar")})
+                continue
             if valor == "":
-                Calificacion.objects.filter(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo).delete()
+                # solo llega aquí si nunca se publicó; su historial de captura se borra con ella
+                borrar = Calificacion.objects.filter(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo)
+                HistorialCalificacion.objects.filter(calificacion__in=borrar).delete()
+                borrar.delete()
                 continue
             try:
                 d = _a_decimal(valor)
@@ -124,7 +147,7 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
             except (ErrorCaptura, ValueError) as e:
                 errores.append({"alumno_id": alumno_id, "error": str(e)})
                 continue
-            Calificacion.objects.update_or_create(
+            cal, creada = Calificacion.objects.update_or_create(
                 alumno_id=alumno_id, asignacion=asignacion, periodo=periodo,
                 defaults={
                     "valor": d,
@@ -133,6 +156,10 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
                     "capturada_por": user,
                 },
             )
+            ultimo = cal.historial.order_by("-id").first()
+            if creada or not ultimo or ultimo.valor != cal.valor or ultimo.faltas != cal.faltas:
+                from .flujo import guardar_historial
+                guardar_historial(cal, user, "Captura")
             guardadas += 1
     return guardadas, errores
 
@@ -145,10 +172,10 @@ def boleta(alumno, solo_publicadas=True):
     periodos = list(Periodo.objects.filter(ciclo=grupo.ciclo))
     if solo_publicadas:
         periodos = [p for p in periodos if p.publicado]
-    califs = {
-        (c.asignacion_id, c.periodo_id): c
-        for c in Calificacion.objects.filter(alumno=alumno, periodo__in=periodos)
-    }
+    qs = Calificacion.objects.filter(alumno=alumno, periodo__in=periodos)
+    if solo_publicadas:
+        qs = qs.exclude(estado=Calificacion.CAPTURADA)  # lo capturado después de publicar espera nueva publicación
+    califs = {(c.asignacion_id, c.periodo_id): c for c in qs}
     materias, promedios = [], []
     for asig in Asignacion.objects.filter(grupo=grupo).select_related("materia", "maestro__usuario"):
         celdas, valores, faltas = [], [], 0

@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<p><a href="{% url 'seguimiento' cal.periodo_id %}">← Seguimiento</a></p>
+<h1>Resolver inconformidad</h1>
+<div class="tarjeta">
+  <p><strong>{{ cal.alumno.nombre_completo }}</strong> ({{ cal.alumno.matricula }}) · {{ cal.asignacion.materia }} {{ cal.asignacion.grupo }}</p>
+  <p>Calificación vigente: <strong>{{ cal.valor }}</strong> (versión {{ cal.version }})</p>
+  <p><em>Inconformidad actual:</em> {{ sol.motivo }}</p>
+  {% for r in anteriores %}<p class="sutil"><em>Revisión previa ({{ r.get_estado_display }}):</em> «{{ r.motivo }}» → docente: «{{ r.respuesta }}»</p>{% endfor %}
+</div>
+<div class="tarjeta" style="max-width:560px"><form method="post">{% csrf_token %}
+  <label>Calificación final <span class="sutil">(déjala vacía para ratificar {{ cal.valor }})</span></label>
+  <input type="number" name="nuevo_valor" step="0.1" min="5" max="10" style="max-width:140px">
+  <label>Dictamen / resolución</label>
+  <textarea name="respuesta" rows="4" required style="width:100%;padding:.5rem;border:1px solid var(--borde);border-radius:6px"></textarea>
+  <p class="sutil">La resolución es final y la calificación queda lista para cerrar el acta.</p>
+  <p><button>Resolver</button></p></form></div>
+{% endblock %}

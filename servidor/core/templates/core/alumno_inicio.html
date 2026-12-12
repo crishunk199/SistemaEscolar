@@ -8,6 +8,8 @@
 {% endfor %}
 
 <h2>Mis calificaciones</h2>
+{% if pendientes %}<div class="tarjeta aviso" style="border-left-color:#d9a400"><strong>Tienes {{ pendientes }} calificación(es) esperando tu enterado.</strong>
+  Ábrelas para confirmar que estás de acuerdo o pedir revisión antes de que venza el plazo.</div>{% endif %}
 {% if b.periodos %}
   <div class="tabla-scroll">
   <table>
@@ -16,7 +18,11 @@
     {% for m in b.materias %}
       <tr>
         <td>{{ m.materia }}<div class="sutil">{{ m.maestro }}</div></td>
-        {% for c in m.celdas %}<td class="num {% if c and c.valor < 6 %}reprobada{% endif %}" {% if c.observaciones %}title="{{ c.observaciones }}"{% endif %}>{% if c %}{{ c.valor }}{% else %}–{% endif %}</td>{% endfor %}
+        {% for c in m.celdas %}<td class="num {% if c and c.valor < 6 %}reprobada{% endif %}" {% if c.observaciones %}title="{{ c.observaciones }}"{% endif %}>{% if c %}<a href="{% url 'calificacion_alumno' c.id %}" style="color:inherit">{{ c.valor }}</a>
+          {% if c.estado == "PUBLICADA" %}<div><a class="etiqueta" style="background:#fff3d6;color:#8a5a00" href="{% url 'calificacion_alumno' c.id %}">Dar enterado</a></div>
+          {% elif c.estado == "EN_REVISION" or c.estado == "ESCALADA" %}<div><span class="etiqueta">En revisión</span></div>
+          {% elif c.estado == "ENTERADO" or c.estado == "ENTERADO_TACITO" or c.estado == "DEFINITIVA" or c.estado == "RESUELTA" %}<div class="sutil" title="{{ c.get_estado_display }}">✔</div>{% endif %}
+          {% else %}–{% endif %}</td>{% endfor %}
         <td class="num"><strong {% if m.promedio and m.promedio < 6 %}class="reprobada"{% endif %}>{{ m.promedio|default:"–" }}</strong></td>
         <td class="num">{{ m.faltas }}</td>
       </tr>

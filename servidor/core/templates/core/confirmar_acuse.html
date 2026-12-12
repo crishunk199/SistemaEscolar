@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<div class="tarjeta" style="max-width:440px;margin:2rem auto">
+  <h1>Escribe el código</h1>
+  <p>Vas a {% if pend.tipo == "enterado" %}<strong>dar tu enterado</strong>{% else %}<strong>solicitar revisión</strong>{% endif %}
+     de <strong>{{ cal.asignacion.materia }}</strong> (calificación {{ cal.valor }}).</p>
+  <form method="post">{% csrf_token %}
+    <label>Código de 6 dígitos enviado a tu correo</label>
+    <input type="text" name="codigo" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus
+           style="font-size:1.6rem;letter-spacing:.4rem;text-align:center" autocomplete="one-time-code">
+    <p><button type="submit" style="width:100%">Confirmar</button></p>
+  </form>
+  <form method="post">{% csrf_token %}<input type="hidden" name="reenviar" value="1">
+    <button class="boton secundario" style="width:100%">Reenviar código</button></form>
+  <p class="sutil">El código vence en 10 minutos. Revisa también la carpeta de spam.</p>
+</div>
+{% endblock %}

@@ -1,4 +1,4 @@
-matricula,nombre,apellidos,grado,grupo,curp,tutor,telefono_tutor,contrasena
-27001,Rosa,Hernández Cruz,1,A,,Juana Cruz Reyes,7711234567,
-27002,Pedro,Bautista Martínez,1,A,,Luis Bautista,7717654321,
-27003,Itzel,Santiago Ramírez,2,B,,María Ramírez,,
+matricula,nombre,apellidos,grado,grupo,correo,curp,tutor,telefono_tutor,contrasena
+27001,Rosa,Hernández Cruz,1,A,rosa.hernandez@alumnos.ejemplo.edu.mx,,Juana Cruz Reyes,7711234567,
+27002,Pedro,Bautista Martínez,1,A,pedro.bautista@alumnos.ejemplo.edu.mx,,Luis Bautista,7717654321,
+27003,Itzel,Santiago Ramírez,2,B,itzel.santiago@alumnos.ejemplo.edu.mx,,María Ramírez,,

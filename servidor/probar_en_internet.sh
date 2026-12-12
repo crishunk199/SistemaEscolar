@@ -61,14 +61,15 @@ fi
 LOG_SRV=$(mktemp); LOG_TUN=$(mktemp)
 limpiar() {
   echo -e "\n${AMARILLO}Apagando servidor y túnel...${NORMAL}"
-  kill "${PID_TUN:-}" "${PID_SRV:-}" 2>/dev/null || true
+  kill "${PID_TUN:-}" "${PID_SRV:-}" "${PID_CORREO:-}" 2>/dev/null || true
+  pkill -P $$ 2>/dev/null || true
   wait 2>/dev/null || true
   echo "Listo. La dirección pública ya no funciona."
 }
 trap limpiar EXIT INT TERM
 
 paso "Arrancando el Sistema Escolar en el puerto $PUERTO"
-ESCUELA_DEBUG=0 ESCUELA_HOSTS='*' venv/bin/python servir.py "$PUERTO" >"$LOG_SRV" 2>&1 &
+ESCUELA_DEBUG=0 ESCUELA_HOSTS='*' PYTHONUNBUFFERED=1 venv/bin/python servir.py "$PUERTO" >"$LOG_SRV" 2>&1 &
 PID_SRV=$!
 for _ in $(seq 1 30); do
   curl -fs "http://127.0.0.1:$PUERTO/api/estado" >/dev/null 2>&1 && break
@@ -115,8 +116,17 @@ $(echo -e "${VERDE}")===========================================================
 $(echo -e "${AMARILLO}")  OJO: cualquiera con esta dirección puede entrar con esos usuarios.
   La dirección cambia cada vez y deja de funcionar al cerrar esto.$(echo -e "${NORMAL}")
 
+  Sin servidor de correo configurado, los correos (avisos y CÓDIGOS
+  de confirmación del enterado) aparecen aquí abajo.
+
   Ctrl+C para apagar todo.
 EOF
+
+# Muestra los correos de prueba (códigos de confirmación) en esta ventana
+if [ -z "${ESCUELA_SMTP_SERVIDOR:-}" ]; then
+  tail -n0 -f "$LOG_SRV" 2>/dev/null | grep --line-buffered '^\[CORREO\]' | sed -u 's/^\[CORREO\]/  >> CORREO/' &
+  PID_CORREO=$!
+fi
 
 # Mantener vivo y avisar si algo se cae
 while kill -0 "$PID_SRV" 2>/dev/null && kill -0 "$PID_TUN" 2>/dev/null; do sleep 5; done

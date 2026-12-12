@@ -15,7 +15,7 @@
 <div class="tabla-scroll"><table>
   <thead><tr><th>Periodo</th><th>Avance</th><th class="num">Capturadas</th><th class="num">Promedio escuela</th><th>Estado</th></tr></thead>
   <tbody>{% for a in avance %}
-    <tr><td>{{ a.periodo.nombre }}</td><td style="min-width:160px"><div class="barra"><span style="width:{{ a.pct }}%"></span></div><span class="sutil">{{ a.pct }}%</span></td>
+    <tr><td><a href="{% url 'seguimiento' a.periodo.id %}">{{ a.periodo.nombre }}</a><div class="sutil"><a href="{% url 'seguimiento' a.periodo.id %}">Enterados y actas →</a></div></td><td style="min-width:160px"><div class="barra"><span style="width:{{ a.pct }}%"></span></div><span class="sutil">{{ a.pct }}%</span></td>
       <td class="num">{{ a.capturadas }} / {{ a.esperadas }}</td><td class="num">{{ a.promedio|default:"–" }}</td>
       <td>{% if a.periodo.captura_abierta %}<span class="etiqueta">Captura abierta</span>{% else %}<span class="etiqueta cerrada">Cerrada</span>{% endif %}
           {% if a.periodo.publicado %}<span class="etiqueta">Publicado</span>{% else %}<span class="etiqueta cerrada">Sin publicar</span>{% endif %}</td></tr>

@@ -4,17 +4,19 @@
 <h1>{{ asignacion.materia }} · {{ asignacion.grupo }}</h1>
 <p>{{ periodo.nombre }} {% if periodo.captura_abierta %}<span class="etiqueta">Captura abierta</span>{% else %}<span class="etiqueta cerrada">Captura cerrada</span>{% endif %}
    {% if periodo.publicado %}<span class="etiqueta">Visible para alumnos</span>{% endif %}</p>
+<p class="sutil">Las calificaciones ya publicadas no se editan aquí: se cambian respondiendo la solicitud de revisión del alumno.</p>
 <form method="post">{% csrf_token %}
 <div class="tabla-scroll">
 <table>
-  <thead><tr><th>#</th><th>Matrícula</th><th>Alumno</th><th class="num" style="width:110px">Calificación (5–10)</th><th class="num" style="width:90px">Faltas</th><th>Observaciones</th></tr></thead>
+  <thead><tr><th>#</th><th>Matrícula</th><th>Alumno</th><th class="num" style="width:110px">Calificación (5–10)</th><th class="num" style="width:90px">Faltas</th><th>Observaciones</th><th>Estado</th></tr></thead>
   <tbody>
   {% for f in filas %}
     <tr><td>{{ forloop.counter }}</td><td>{{ f.matricula }}</td><td>{{ f.nombre }}<input type="hidden" name="alumno_id" value="{{ f.alumno_id }}"></td>
-      <td><input type="number" step="0.1" min="5" max="10" name="valor_{{ f.alumno_id }}" value="{{ f.valor }}" {% if bloqueado %}disabled{% endif %}></td>
-      <td><input type="number" min="0" name="faltas_{{ f.alumno_id }}" value="{{ f.faltas }}" {% if bloqueado %}disabled{% endif %}></td>
-      <td><input type="text" maxlength="250" name="obs_{{ f.alumno_id }}" value="{{ f.observaciones }}" {% if bloqueado %}disabled{% endif %}></td></tr>
-  {% empty %}<tr><td colspan="6">Este grupo no tiene alumnos.</td></tr>
+      <td><input type="number" step="0.1" min="5" max="10" name="valor_{{ f.alumno_id }}" value="{{ f.valor }}" {% if bloqueado or f.bloqueada %}disabled{% endif %}></td>
+      <td><input type="number" min="0" name="faltas_{{ f.alumno_id }}" value="{{ f.faltas }}" {% if bloqueado or f.bloqueada %}disabled{% endif %}></td>
+      <td><input type="text" maxlength="250" name="obs_{{ f.alumno_id }}" value="{{ f.observaciones }}" {% if bloqueado or f.bloqueada %}disabled{% endif %}></td>
+      <td>{% if f.bloqueada %}<span class="etiqueta cerrada">{{ f.estado_texto }}</span>{% else %}<span class="sutil">{{ f.estado_texto }}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7">Este grupo no tiene alumnos.</td></tr>
   {% endfor %}
   </tbody>
 </table>

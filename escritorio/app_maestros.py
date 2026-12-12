@@ -259,7 +259,7 @@ class Aplicacion(tk.Tk):
         for w in self.tabla.winfo_children():
             w.destroy()
         self.filas = []
-        enc = ["#", "Matrícula", "Alumno", "Calificación", "Faltas", "Observaciones"]
+        enc = ["#", "Matrícula", "Alumno", "Calificación", "Faltas", "Observaciones", "Estado"]
         for c, t in enumerate(enc):
             ttk.Label(self.tabla, text=t, style="Encabezado.TLabel").grid(row=0, column=c, sticky="nsew")
         self.tabla.columnconfigure(2, weight=2)
@@ -272,15 +272,19 @@ class Aplicacion(tk.Tk):
             v_cal = tk.StringVar(value=a["valor"])
             v_fal = tk.StringVar(value=str(a["faltas"] or 0))
             v_obs = tk.StringVar(value=a["observaciones"])
-            e_cal = tk.Entry(self.tabla, textvariable=v_cal, width=8, justify="center", state=editable, font=("Segoe UI", 11), relief="solid", bd=1)
-            e_fal = tk.Entry(self.tabla, textvariable=v_fal, width=6, justify="center", state=editable, font=("Segoe UI", 10), relief="solid", bd=1)
-            e_obs = tk.Entry(self.tabla, textvariable=v_obs, state=editable, font=("Segoe UI", 10), relief="solid", bd=1)
+            # ya publicada: se cambia solo respondiendo la revisión del alumno (en la web)
+            fila_edit = "disabled" if a.get("bloqueada") else editable
+            e_cal = tk.Entry(self.tabla, textvariable=v_cal, width=8, justify="center", state=fila_edit, font=("Segoe UI", 11), relief="solid", bd=1)
+            e_fal = tk.Entry(self.tabla, textvariable=v_fal, width=6, justify="center", state=fila_edit, font=("Segoe UI", 10), relief="solid", bd=1)
+            e_obs = tk.Entry(self.tabla, textvariable=v_obs, state=fila_edit, font=("Segoe UI", 10), relief="solid", bd=1)
             for c, e in [(3, e_cal), (4, e_fal), (5, e_obs)]:
                 tk.Frame(self.tabla, bg=fondo).grid(row=i, column=c, sticky="nsew")
                 e.grid(row=i, column=c, sticky="ew", padx=4, pady=2)
                 e.lift()
+            tk.Label(self.tabla, text=a.get("estado_texto", ""), bg=fondo, anchor="w", padx=6,
+                     fg="#6b7776" if not a.get("bloqueada") else "#1f6f5c", font=("Segoe UI", 9)).grid(row=i, column=6, sticky="nsew")
             fila = {"id": a["alumno_id"], "matricula": a["matricula"], "nombre": a["nombre"],
-                    "cal": v_cal, "faltas": v_fal, "obs": v_obs, "e_cal": e_cal}
+                    "cal": v_cal, "faltas": v_fal, "obs": v_obs, "e_cal": e_cal, "bloqueada": a.get("bloqueada", False)}
             self.filas.append(fila)
             v_cal.trace_add("write", lambda *_, f=fila: self._cambio(f))
             v_fal.trace_add("write", lambda *_: self._marcar())
@@ -291,13 +295,22 @@ class Aplicacion(tk.Tk):
             e_cal.bind("<Up>", lambda ev, n=i: self._siguiente(n - 2))
             self._pintar(fila)
         if not datos["alumnos"]:
-            tk.Label(self.tabla, text="Este grupo no tiene alumnos.", bg="white", pady=20).grid(row=1, column=0, columnspan=6)
+            tk.Label(self.tabla, text="Este grupo no tiene alumnos.", bg="white", pady=20).grid(row=1, column=0, columnspan=7)
         self.lienzo.yview_moveto(0)
         self._promedio()
-        if self.filas and editable == "normal":
-            self.filas[0]["e_cal"].focus_set()
+        editables = [f for f in self.filas if not f["bloqueada"]]
+        if editables and editable == "normal":
+            editables[0]["e_cal"].focus_set()
+        bloqueadas = len(self.filas) - len(editables)
+        if bloqueadas:
+            self.after(10, lambda: self.estado(
+                f"{bloqueadas} calificación(es) ya publicadas: no se editan aquí. Si un alumno pide revisión, "
+                "respóndela en la página web (Captura → Solicitudes de revisión)."))
 
     def _siguiente(self, n):
+        paso = 1 if n >= 0 else -1
+        while 0 <= n < len(self.filas) and self.filas[n]["bloqueada"]:
+            n += paso
         if 0 <= n < len(self.filas):
             e = self.filas[n]["e_cal"]
             e.focus_set()
@@ -343,6 +356,8 @@ class Aplicacion(tk.Tk):
         malos = []
         renglones = []
         for f in self.filas:
+            if f["bloqueada"]:
+                continue
             ok, msg = validar_calificacion(f["cal"].get())
             faltas = f["faltas"].get().strip() or "0"
             if not faltas.isdigit():

@@ -1,3 +1,4 @@
 Django>=5.1          # 5.1+ por la configuración de SQLite para varios usuarios a la vez
+qrcode>=7.4          # código QR de verificación en las actas (BSD)
 waitress>=3.0      # servidor para Windows
 gunicorn>=22.0 ; sys_platform != "win32"   # servidor para Linux

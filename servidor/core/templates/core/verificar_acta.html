@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<div class="tarjeta" style="max-width:560px;margin:2rem auto">
+  <h1>Verificación de acta</h1>
+  {% if acta and integra %}
+    <p style="font-size:1.2rem;color:var(--verde)"><strong>✔ Acta auténtica e íntegra</strong></p>
+    <p>{{ acta.contenido.materia }} · Grupo {{ acta.contenido.grupo }} · {{ acta.contenido.periodo }} · Ciclo {{ acta.contenido.ciclo }}<br>
+       Cerrada el {{ acta.cerrada_en|date:"d/m/Y H:i" }} · {{ acta.contenido.alumnos|length }} alumnos</p>
+    <p class="sutil">Huella SHA-256:<br><code style="word-break:break-all">{{ acta.hash_contenido }}</code><br>Compárala con la impresa en el acta.</p>
+    {% if rectificadas %}<p><strong>Aviso:</strong> {{ rectificadas }} calificación(es) tienen rectificación posterior autorizada.</p>{% endif %}
+  {% elif acta %}
+    <p class="reprobada" style="font-size:1.2rem">✖ El acta existe pero su contenido NO coincide con la huella registrada.</p>
+  {% else %}
+    <p class="reprobada" style="font-size:1.2rem">✖ No existe un acta con ese folio.</p>
+  {% endif %}
+</div>
+{% endblock %}

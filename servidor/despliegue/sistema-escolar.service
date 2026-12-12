@@ -10,7 +10,11 @@ Environment=ESCUELA_DEBUG=0
 Environment=ESCUELA_HTTPS=1
 Environment=ESCUELA_HOSTS=calificaciones.miescuela.mx
 Environment=ESCUELA_NOMBRE=Escuela de Ejemplo
-Environment=ESCUELA_SECRET_KEY=pon-aqui-una-clave-larga-y-secreta
+# Correo para avisos y códigos de enterado
+Environment=ESCUELA_SMTP_SERVIDOR=smtp.gmail.com
+Environment=ESCUELA_SMTP_USUARIO=calificaciones@tuuniversidad.edu.mx
+Environment=ESCUELA_SMTP_CONTRASENA=contraseña-de-aplicacion
+Environment=ESCUELA_CORREO_REMITENTE=calificaciones@tuuniversidad.edu.mx
 ExecStart=/opt/SistemaEscolar/servidor/venv/bin/gunicorn escuela.wsgi:application --bind 127.0.0.1:8000 --workers 3
 Restart=always
 

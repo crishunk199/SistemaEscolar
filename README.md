@@ -100,6 +100,46 @@ Esa PC debe quedarse encendida.
    para que los alumnos vean ese periodo.
 7. **Panel → Boletas:** imprime las boletas del grupo en tamaño carta. Exporta a Excel cuando lo necesites.
 
+## Enterado del alumno y revisión de calificaciones (uso universitario)
+
+Sustituye la lista que los profesores pasaban a firmar. **Ninguna calificación llega a definitiva sin evidencia.**
+
+```
+Capturada ─publicar─► Publicada ─(alumno: contraseña + código al correo)─► Enterado ───────┐
+                          │  └─vence el plazo (solo si el periodo lo permite y hubo aviso)─► Tácito ─┤
+                          └─pide revisión─► En revisión ─docente ratifica o modifica─► Publicada    ├─ cerrar acta ─► Definitiva
+                                 2.ª inconformidad ─► Escalada ─coordinación resuelve─► Resuelta ───┘        └─ rectificación (nueva versión)
+```
+
+- **Alumno:** abre la materia, elige *Doy mi enterado* o *Solicito revisión* (con motivo), confirma con su contraseña
+  y con un código de 6 dígitos que llega a su correo. Esto funciona como **firma electrónica simple**.
+- **Evidencia de cada acuse:** lo que vio exactamente (calificación, versión, texto), huella SHA-256, fecha y hora, IP,
+  navegador y método. Todo queda en una **bitácora encadenada**: si alguien altera un registro en la base de datos,
+  el panel lo detecta (`python manage.py verificar_bitacora`).
+- **Docente:** ya no puede editar calificaciones publicadas (ni en la web, ni en el programa, ni por la API).
+  Las cambia solo respondiendo la solicitud de revisión, con respuesta motivada.
+- **Control escolar:** *Panel → periodo → Enterados y actas*: ve quién falta, resuelve inconformidades escaladas,
+  registra enterados presenciales (firma en papel), cierra actas y autoriza rectificaciones (quedan como versión nueva).
+- **Acta cerrada:** imprimible tamaño carta, con folio, huella SHA-256 y **código QR** que lleva a `/verificar/<folio>/`,
+  una página pública que confirma que el acta es auténtica sin mostrar calificaciones de nadie.
+- **Plazos en días hábiles** configurables por periodo (*Administración → Periodos*). Los días inhábiles se registran
+  en *Administración → Días inhábiles*.
+- **Enterado tácito:** desactivado por defecto. Actívalo en el periodo solo si el reglamento de tu universidad lo prevé
+  (por ejemplo, el art. 86 del Reglamento Escolar de la UAEH da por firme la calificación si no se impugna en plazo).
+
+### Requisitos
+1. **Correo de cada alumno** (columna `correo` al importar el CSV). Sin correo no pueden confirmar.
+2. **Servidor de correo** (si no se configura, los correos solo se imprimen en la consola del servidor):
+   ```
+   ESCUELA_SMTP_SERVIDOR=smtp.gmail.com
+   ESCUELA_SMTP_USUARIO=calificaciones@tuuniversidad.edu.mx
+   ESCUELA_SMTP_CONTRASENA=contraseña-de-aplicación
+   ESCUELA_CORREO_REMITENTE=calificaciones@tuuniversidad.edu.mx
+   ```
+3. **Revisión diaria de plazos** (aplica tácitos y detecta vencidos):
+   Linux `5 0 * * * cd /opt/SistemaEscolar/servidor && venv/bin/python manage.py aplicar_plazos`;
+   Windows: Programador de tareas con `venv\Scripts\python manage.py aplicar_plazos`.
+
 ## Respaldo (obligatorio)
 Toda la información está en `servidor/db.sqlite3`. No lo copies con el sistema encendido; usa:
 

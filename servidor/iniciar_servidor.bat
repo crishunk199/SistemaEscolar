@@ -17,6 +17,10 @@ REM === Cambia estos valores por los de tu escuela ===
 set ESCUELA_NOMBRE=Escuela de Ejemplo
 REM Dirección pública (la de Cloudflare Tunnel) y la IP de esta PC en la red de la escuela, separadas por coma:
 set ESCUELA_HOSTS=*
+REM Correo para avisos y codigos de enterado (quita REM y llena tus datos):
+REM set ESCUELA_SMTP_SERVIDOR=smtp.gmail.com
+REM set ESCUELA_SMTP_USUARIO=calificaciones@tuuniversidad.edu.mx
+REM set ESCUELA_SMTP_CONTRASENA=contrasena-de-aplicacion
 REM La clave secreta se genera sola en clave_secreta.txt (no la compartas ni la borres).
 venv\Scripts\python servir.py 8000
 pause

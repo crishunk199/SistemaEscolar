@@ -42,7 +42,12 @@ def _alumno_o_404(request):
 def alumno_inicio(request):
     alumno = _alumno_o_404(request)
     avisos = Aviso.objects.filter(visible=True).filter(Q(grupo__isnull=True) | Q(grupo=alumno.grupo))
+    from .models import Calificacion
+    visibles = Calificacion.objects.filter(alumno=alumno, periodo__publicado=True).exclude(estado=Calificacion.CAPTURADA)
+    from django.utils import timezone as _tz
+    visibles.filter(vista_en__isnull=True).update(vista_en=_tz.now())  # evidencia de que el alumno la vio
     return render(request, "core/alumno_inicio.html", {
+        "pendientes": visibles.filter(estado=Calificacion.PUBLICADA).count(),
         "alumno": alumno,
         "b": boleta(alumno),
         "avisos": avisos[:5],
@@ -65,8 +70,13 @@ def _puede_capturar(user):
 @user_passes_test(_puede_capturar)
 def maestro_inicio(request):
     ciclo = CicloEscolar.actual()
+    from .models import SolicitudRevision
+    mis = asignaciones_de(request.user)
     return render(request, "core/maestro_inicio.html", {
-        "asignaciones": asignaciones_de(request.user),
+        "revisiones": SolicitudRevision.objects.filter(estado=SolicitudRevision.ABIERTA, calificacion__asignacion__in=mis)
+                      .select_related("calificacion__alumno__usuario", "calificacion__asignacion__materia",
+                                      "calificacion__asignacion__grupo", "calificacion__periodo"),
+        "asignaciones": mis,
         "periodos": Periodo.objects.filter(ciclo=ciclo) if ciclo else [],
     })
 
@@ -134,6 +144,7 @@ def panel(request):
         "ciclo": ciclo,
         "grupos": grupos,
         "avance": avance,
+        "periodos": periodos,
         "total_alumnos": Alumno.objects.filter(activo=True).count(),
         "total_maestros": Maestro.objects.count(),
     })
@@ -167,7 +178,7 @@ def exportar_grupo(request, grupo_id):
     return resp
 
 
-COLUMNAS_ALUMNOS = ["matricula", "nombre", "apellidos", "grado", "grupo", "curp", "tutor", "telefono_tutor", "contrasena"]
+COLUMNAS_ALUMNOS = ["matricula", "nombre", "apellidos", "grado", "grupo", "correo", "curp", "tutor", "telefono_tutor", "contrasena"]
 
 
 @login_required
@@ -216,6 +227,8 @@ def importar_alumnos(request):
                     credenciales.append([mat, f"{fila['apellidos']} {fila['nombre']}", f"{grado}° {grupo.letra}", contrasena])
                     creados += 1
                 u.first_name, u.last_name = fila["nombre"], fila["apellidos"]
+                if fila.get("correo"):
+                    u.email = fila["correo"].lower()
                 u.save()
                 alumno.grupo = grupo
                 alumno.curp = fila.get("curp", alumno.curp)
@@ -266,8 +279,8 @@ def nuevo_maestro(request):
         elif User.objects.filter(username=usuario).exists():
             messages.error(request, f"El usuario '{usuario}' ya existe.")
         else:
-            u = User.objects.create_user(username=usuario, password=contrasena,
-                                         first_name=nombre, last_name=apellidos)
+            u = User.objects.create_user(username=usuario, password=contrasena, first_name=nombre,
+                                         last_name=apellidos, email=request.POST.get("correo", "").strip().lower())
             Maestro.objects.create(usuario=u, telefono=request.POST.get("telefono", ""))
             messages.success(request, f"Maestro creado. Usuario: {usuario} · Contraseña: {contrasena} "
                                       "(anótala, no se volverá a mostrar).")

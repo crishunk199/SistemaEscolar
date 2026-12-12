@@ -33,15 +33,14 @@ class Command(BaseCommand):
         for i, n in enumerate(["1er trimestre", "2do trimestre", "3er trimestre"], start=1):
             p, _ = Periodo.objects.get_or_create(ciclo=ciclo, orden=i, defaults={"nombre": n})
             periodos.append(p)
-        periodos[0].publicado = True
-        periodos[0].save()
 
         if not User.objects.filter(username="admin").exists():
             User.objects.create_superuser("admin", password="admin123", first_name="Dirección")
 
         maestros = []
         for u, nom, ap in [("mtra.lopez", "Rosa", "López Cruz"), ("mtro.reyes", "Pedro", "Reyes Santiago")]:
-            user = User.objects.filter(username=u).first() or User.objects.create_user(u, password="maestro123", first_name=nom, last_name=ap)
+            user = User.objects.filter(username=u).first() or User.objects.create_user(
+                u, password="maestro123", first_name=nom, last_name=ap, email=f"{u}@escuela.demo")
             maestros.append(Maestro.objects.get_or_create(usuario=user)[0])
 
         materias = [Materia.objects.get_or_create(nombre=m)[0] for m in MATERIAS]
@@ -54,7 +53,8 @@ class Command(BaseCommand):
                 mat = str(matricula); matricula += 1
                 if Alumno.objects.filter(matricula=mat).exists():
                     continue
-                user = User.objects.create_user(mat, password="alumno123", first_name=random.choice(NOMBRES),
+                user = User.objects.create_user(mat, password="alumno123", email=f"{mat}@alumnos.escuela.demo",
+                                                first_name=random.choice(NOMBRES),
                                                 last_name=f"{random.choice(APELLIDOS)} {random.choice(APELLIDOS)}")
                 Alumno.objects.create(usuario=user, matricula=mat, grupo=grupo, tutor="Tutor de ejemplo")
 
@@ -64,6 +64,10 @@ class Command(BaseCommand):
                     alumno=al, asignacion=asig, periodo=periodos[0],
                     defaults={"valor": Decimal(random.choice(["6", "7", "7.5", "8", "8.5", "9", "9.5", "10", "5"])),
                               "faltas": random.randint(0, 3)})
+
+        # al publicar arranca el plazo de enterado y se "envían" los avisos (en pruebas salen en la consola)
+        periodos[0].publicado = True
+        periodos[0].save()
 
         self.stdout.write(self.style.SUCCESS(
             "Listo. Usuarios de prueba:\n"

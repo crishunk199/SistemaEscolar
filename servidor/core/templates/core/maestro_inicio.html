@@ -2,6 +2,13 @@
 {% block contenido %}
 <h1>Captura de calificaciones</h1>
 <p class="sutil">También puedes capturar desde el programa de escritorio instalado en las computadoras de la escuela.</p>
+{% if revisiones %}
+<div class="tarjeta aviso" style="border-left-color:#d9a400"><h2 style="margin-top:0">Solicitudes de revisión pendientes ({{ revisiones|length }})</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Alumno</th><th>Materia</th><th>Calificación</th><th>Responder antes del</th><th></th></tr></thead><tbody>
+{% for s in revisiones %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }} {{ s.calificacion.asignacion.grupo }} · {{ s.calificacion.periodo.nombre }}</td>
+<td class="num">{{ s.calificacion.valor }}</td><td>{{ s.vence_respuesta|date:"d/m/Y" }}</td><td><a class="boton" style="padding:.3rem .7rem" href="{% url 'revision_responder' s.id %}">Responder</a></td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
 {% if not periodos %}<div class="tarjeta">No hay un ciclo escolar activo con periodos. Pide a la dirección que lo configure.</div>{% endif %}
 <div class="tabla-scroll">
 <table>

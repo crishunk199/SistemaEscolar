@@ -22,7 +22,7 @@ class CicloAdmin(admin.ModelAdmin):
 
 @admin.register(Periodo)
 class PeriodoAdmin(admin.ModelAdmin):
-    list_display = ["nombre", "ciclo", "orden", "captura_abierta", "publicado"]
+    list_display = ["nombre", "ciclo", "orden", "captura_abierta", "publicado", "dias_enterado", "permite_enterado_tacito"]
     list_editable = ["captura_abierta", "publicado"]
     list_filter = ["ciclo"]
 
@@ -66,10 +66,16 @@ class AsignacionAdmin(admin.ModelAdmin):
 
 @admin.register(Calificacion)
 class CalificacionAdmin(admin.ModelAdmin):
-    list_display = ["alumno", "materia", "periodo", "valor", "faltas", "capturada_por", "actualizada"]
-    list_filter = ["periodo", "asignacion__grupo", "asignacion__materia"]
+    list_display = ["alumno", "materia", "periodo", "valor", "version", "estado", "capturada_por", "actualizada"]
+    list_filter = ["estado", "periodo", "asignacion__grupo", "asignacion__materia"]
     search_fields = ["alumno__matricula", "alumno__usuario__last_name"]
-    readonly_fields = ["capturada_por", "actualizada"]
+
+    # Los cambios pasan por el flujo (revisión / rectificación) para que quede evidencia
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     @admin.display(description="Materia")
     def materia(self, obj):
@@ -86,3 +92,61 @@ class AvisoAdmin(admin.ModelAdmin):
 class TokenAdmin(admin.ModelAdmin):
     list_display = ["usuario", "equipo", "creado", "ultimo_uso"]
     readonly_fields = ["llave", "creado", "ultimo_uso"]
+
+
+# ---------------------------------------------------------------- flujo de enterado (solo lectura: la evidencia no se edita)
+from .models import Acta, AcuseCalificacion, BitacoraEvento, DiaInhabil, HistorialCalificacion, SolicitudRevision  # noqa: E402
+
+
+class SoloLectura(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AcuseCalificacion)
+class AcuseAdmin(SoloLectura):
+    list_display = ["creado", "calificacion", "tipo", "version", "metodo_auth", "ip"]
+    list_filter = ["tipo", "calificacion__periodo"]
+    search_fields = ["calificacion__alumno__matricula", "hash_contenido"]
+
+
+@admin.register(HistorialCalificacion)
+class HistorialAdmin(SoloLectura):
+    list_display = ["creado", "calificacion", "version", "valor", "estado", "usuario", "motivo"]
+    search_fields = ["calificacion__alumno__matricula"]
+
+
+@admin.register(BitacoraEvento)
+class BitacoraAdmin(SoloLectura):
+    list_display = ["creado", "accion", "objeto", "actor"]
+    list_filter = ["accion"]
+    search_fields = ["objeto", "hash_actual"]
+
+
+@admin.register(Acta)
+class ActaAdmin(SoloLectura):
+    list_display = ["asignacion", "periodo", "cerrada_en", "cerrada_por", "folio"]
+
+
+@admin.register(SolicitudRevision)
+class SolicitudAdmin(admin.ModelAdmin):
+    list_display = ["creada", "calificacion", "estado", "vence_respuesta", "respondida_por"]
+    list_filter = ["estado"]
+    readonly_fields = [f.name for f in SolicitudRevision._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DiaInhabil)
+class DiaInhabilAdmin(admin.ModelAdmin):
+    list_display = ["fecha", "motivo"]

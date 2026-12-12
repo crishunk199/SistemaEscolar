@@ -1,0 +1,24 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<p><a href="{% url 'maestro_inicio' %}">← Mis materias</a></p>
+<h1>Solicitud de revisión</h1>
+<div class="tarjeta">
+  <p><strong>{{ cal.alumno.nombre_completo }}</strong> ({{ cal.alumno.matricula }}) · {{ cal.asignacion.materia }} {{ cal.asignacion.grupo }} · {{ cal.periodo.nombre }}</p>
+  <p>Calificación actual: <strong class="cifra" style="font-size:1.4rem">{{ cal.valor }}</strong> (versión {{ cal.version }})</p>
+  <p><em>Motivo del alumno:</em><br>{{ sol.motivo|linebreaksbr }}</p>
+  <p class="sutil">Solicitada el {{ sol.creada|date:"d/m/Y H:i" }} · Responde antes del {{ sol.vence_respuesta|date:"d/m/Y" }}</p>
+</div>
+{% if sol.estado == "ABIERTA" %}
+<div class="tarjeta" style="max-width:560px">
+  <form method="post">{% csrf_token %}
+    <label style="font-weight:400"><input type="radio" name="accion" value="ratificar" checked onclick="document.getElementById('nv').style.display='none'"> <strong>Ratificar</strong> la calificación</label>
+    <label style="font-weight:400"><input type="radio" name="accion" value="modificar" onclick="document.getElementById('nv').style.display='block'"> <strong>Modificar</strong> la calificación</label>
+    <div id="nv" style="display:none"><label>Calificación nueva</label><input type="number" name="nuevo_valor" step="0.1" min="5" max="10" style="max-width:140px"></div>
+    <label>Respuesta motivada para el alumno (obligatoria)</label>
+    <textarea name="respuesta" rows="4" required style="width:100%;padding:.5rem;border:1px solid var(--borde);border-radius:6px"></textarea>
+    <p class="sutil">El alumno recibirá tu respuesta y podrá dar su enterado o pedir que coordinación lo revise.</p>
+    <p><button type="submit">Enviar respuesta</button></p>
+  </form>
+</div>
+{% else %}<div class="tarjeta">Ya respondida: {{ sol.get_estado_display }}. {{ sol.respuesta }}</div>{% endif %}
+{% endblock %}

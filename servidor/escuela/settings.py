@@ -100,6 +100,20 @@ CACHES = {
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_AGE = 8 * 60 * 60
 
+# Correo (avisos de publicación y códigos de confirmación del enterado).
+# Sin ESCUELA_SMTP_SERVIDOR los correos se imprimen en la consola del servidor (útil para pruebas).
+if os.environ.get("ESCUELA_SMTP_SERVIDOR"):
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ["ESCUELA_SMTP_SERVIDOR"]          # ej. smtp.gmail.com
+    EMAIL_PORT = int(os.environ.get("ESCUELA_SMTP_PUERTO", "587"))
+    EMAIL_HOST_USER = os.environ.get("ESCUELA_SMTP_USUARIO", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("ESCUELA_SMTP_CONTRASENA", "")  # en Gmail: "contraseña de aplicación"
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 15
+else:
+    EMAIL_BACKEND = "core.correo_consola.CorreoConsola"
+DEFAULT_FROM_EMAIL = os.environ.get("ESCUELA_CORREO_REMITENTE", "calificaciones@localhost")
+
 # Límite de intentos fallidos de contraseña
 INTENTOS_MAXIMOS = 5
 MINUTOS_BLOQUEO = 15

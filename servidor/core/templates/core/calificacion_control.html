@@ -1,0 +1,36 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<p><a href="{% url 'seguimiento' cal.periodo_id %}">← Seguimiento del periodo</a></p>
+<h1>{{ cal.alumno.nombre_completo }} · {{ cal.asignacion.materia }}</h1>
+<p class="sutil">{{ cal.alumno.matricula }} · {{ cal.asignacion.grupo }} · {{ cal.periodo.nombre }} · Correo: {{ cal.alumno.usuario.email|default:"(sin correo)" }}</p>
+<div class="rejilla">
+  <div class="tarjeta"><div class="sutil">Calificación</div><div class="cifra">{{ cal.valor }}</div><div class="sutil">Versión {{ cal.version }}</div></div>
+  <div class="tarjeta"><div class="sutil">Estado</div><strong>{{ cal.get_estado_display }}</strong>
+    <div class="sutil">Publicada {{ cal.publicada_en|date:"d/m/Y"|default:"–" }} · vence {{ cal.vence_en|date:"d/m/Y"|default:"–" }}<br>Correo {{ cal.notificada_en|date:"d/m/Y"|default:"no enviado" }} · Vista {{ cal.vista_en|date:"d/m/Y H:i"|default:"nunca" }}</div></div>
+</div>
+{% if cal.estado == "PUBLICADA" %}
+<div class="tarjeta" style="max-width:560px"><h2 style="margin-top:0">Registrar enterado presencial</h2>
+  <p class="sutil">Úsalo solo si el alumno firmó en papel o acudió en persona. Queda en la bitácora con tu nombre.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="presencial">
+    <label>Evidencia</label><input type="text" name="nota" required placeholder="Firmó acta impresa el 12/12/2026, hoja 2">
+    <p><button>Registrar</button></p></form></div>
+{% endif %}
+{% if cal.estado == "DEFINITIVA" %}
+<div class="tarjeta" style="max-width:560px"><h2 style="margin-top:0">Rectificación</h2>
+  <p class="sutil">Crea una versión nueva. La anterior se conserva en el historial y en la bitácora.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="rectificar">
+    <label>Calificación nueva</label><input type="number" name="nuevo_valor" step="0.1" min="5" max="10" required style="max-width:140px">
+    <label>Motivo y autorización</label><input type="text" name="motivo" required placeholder="Error de captura; autorizado por dirección, oficio 45/2026">
+    <p><button>Rectificar</button></p></form></div>
+{% endif %}
+<h2>Acuses</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Versión</th><th>Método</th><th>IP</th><th>Huella</th></tr></thead><tbody>
+{% for a in acuses %}<tr><td>{{ a.creado|date:"d/m/Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.version }}</td><td>{{ a.metodo_auth }}</td><td>{{ a.ip|default:"–" }}</td><td><code style="font-size:.75rem" title="{{ a.texto_declaracion }}">{{ a.hash_contenido|truncatechars:20 }}</code></td></tr>
+{% empty %}<tr><td colspan="6">Sin acuses.</td></tr>{% endfor %}</tbody></table></div>
+<h2>Revisiones</h2>
+{% for r in revisiones %}<div class="tarjeta"><strong>{{ r.get_estado_display }}</strong> · {{ r.creada|date:"d/m/Y" }}<p><em>Motivo:</em> {{ r.motivo }}</p>{% if r.respuesta %}<p><em>Respuesta:</em> {{ r.respuesta }}</p>{% endif %}</div>{% empty %}<p class="sutil">Ninguna.</p>{% endfor %}
+<h2>Historial de versiones</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Fecha</th><th>Versión</th><th>Calificación</th><th>Estado</th><th>Quién</th><th>Motivo</th></tr></thead><tbody>
+{% for h in historial %}<tr><td>{{ h.creado|date:"d/m/Y H:i" }}</td><td>{{ h.version }}</td><td>{{ h.valor }}</td><td>{{ h.estado }}</td><td>{{ h.usuario|default:"sistema" }}</td><td>{{ h.motivo }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -38,6 +38,16 @@ class Periodo(models.Model):
     publicado = models.BooleanField(
         default=False, help_text="Si está publicado, los alumnos pueden ver estas calificaciones"
     )
+    # --- Enterado del alumno y revisión
+    dias_enterado = models.PositiveSmallIntegerField(
+        "días hábiles para enterado o revisión", default=3,
+        help_text="Plazo que tiene el alumno, desde la publicación, para dar su enterado o pedir revisión")
+    dias_respuesta_docente = models.PositiveSmallIntegerField(
+        "días hábiles para que el docente responda", default=3)
+    permite_enterado_tacito = models.BooleanField(
+        "permitir enterado tácito", default=False,
+        help_text="Actívalo solo si el reglamento lo prevé: al vencer el plazo sin respuesta, y habiendo "
+                  "notificado al alumno, la calificación queda como «enterado tácito»")
 
     class Meta:
         ordering = ["ciclo", "orden"]
@@ -45,6 +55,13 @@ class Periodo(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.ciclo})"
+
+    def save(self, *args, **kwargs):
+        antes = Periodo.objects.filter(pk=self.pk).values_list("publicado", flat=True).first() if self.pk else False
+        super().save(*args, **kwargs)
+        if self.publicado and not antes:
+            from .flujo import publicar_periodo  # al publicar arranca el plazo de enterado
+            publicar_periodo(self, actor=None)
 
 
 class Grupo(models.Model):
@@ -121,6 +138,29 @@ class Asignacion(models.Model):
 
 
 class Calificacion(models.Model):
+    CAPTURADA = "CAPTURADA"
+    PUBLICADA = "PUBLICADA"
+    ENTERADO = "ENTERADO"
+    ENTERADO_TACITO = "ENTERADO_TACITO"
+    EN_REVISION = "EN_REVISION"
+    ESCALADA = "ESCALADA"
+    RESUELTA = "RESUELTA"
+    DEFINITIVA = "DEFINITIVA"
+    ESTADOS = [
+        (CAPTURADA, "Capturada (no visible al alumno)"),
+        (PUBLICADA, "Publicada, esperando enterado"),
+        (ENTERADO, "Enterado del alumno"),
+        (ENTERADO_TACITO, "Enterado tácito (venció el plazo)"),
+        (EN_REVISION, "En revisión con el docente"),
+        (ESCALADA, "Escalada a coordinación"),
+        (RESUELTA, "Resuelta por coordinación"),
+        (DEFINITIVA, "Definitiva (acta cerrada)"),
+    ]
+    # Estados que el docente ya no puede editar desde la captura normal
+    BLOQUEADAS = {PUBLICADA, ENTERADO, ENTERADO_TACITO, EN_REVISION, ESCALADA, RESUELTA, DEFINITIVA}
+    # Estados con los que se puede cerrar el acta
+    LISTAS_PARA_CIERRE = {ENTERADO, ENTERADO_TACITO, RESUELTA, DEFINITIVA}
+
     alumno = models.ForeignKey(Alumno, on_delete=models.CASCADE, related_name="calificaciones")
     asignacion = models.ForeignKey(Asignacion, on_delete=models.CASCADE, related_name="calificaciones")
     periodo = models.ForeignKey(Periodo, on_delete=models.CASCADE, related_name="calificaciones")
@@ -132,6 +172,12 @@ class Calificacion(models.Model):
     observaciones = models.CharField(max_length=250, blank=True)
     capturada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     actualizada = models.DateTimeField(auto_now=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS, default=CAPTURADA, db_index=True)
+    version = models.PositiveSmallIntegerField(default=1)
+    publicada_en = models.DateTimeField(null=True, blank=True)
+    vence_en = models.DateTimeField("plazo del alumno vence", null=True, blank=True)
+    vista_en = models.DateTimeField("el alumno la vio por primera vez", null=True, blank=True)
+    notificada_en = models.DateTimeField("aviso por correo enviado", null=True, blank=True)
 
     class Meta:
         verbose_name = "calificación"
@@ -140,6 +186,137 @@ class Calificacion(models.Model):
 
     def __str__(self):
         return f"{self.alumno} · {self.asignacion.materia} · {self.periodo.nombre}: {self.valor}"
+
+
+class HistorialCalificacion(models.Model):
+    """Copia de cada versión de una calificación. Solo se agregan renglones; nunca se editan."""
+    calificacion = models.ForeignKey(Calificacion, on_delete=models.PROTECT, related_name="historial")
+    version = models.PositiveSmallIntegerField()
+    valor = models.DecimalField(max_digits=4, decimal_places=1)
+    faltas = models.PositiveSmallIntegerField(default=0)
+    estado = models.CharField(max_length=20)
+    motivo = models.CharField(max_length=250, blank=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "historial de calificación"
+        verbose_name_plural = "historial de calificaciones"
+        ordering = ["calificacion", "-creado"]
+
+
+class AcuseCalificacion(models.Model):
+    """Evidencia de que el alumno vio su calificación y dio su enterado o pidió revisión."""
+    EXPRESO, TACITO, REVISION, PRESENCIAL = "EXPRESO", "TACITO", "REVISION", "PRESENCIAL"
+    TIPOS = [
+        (EXPRESO, "Enterado expreso (portal + código al correo)"),
+        (REVISION, "Solicitó revisión"),
+        (TACITO, "Enterado tácito (venció el plazo)"),
+        (PRESENCIAL, "Enterado presencial registrado por control escolar"),
+    ]
+    calificacion = models.ForeignKey(Calificacion, on_delete=models.PROTECT, related_name="acuses")
+    version = models.PositiveSmallIntegerField()
+    tipo = models.CharField(max_length=12, choices=TIPOS)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+    texto_declaracion = models.TextField()
+    contenido = models.JSONField(help_text="Exactamente lo que se le mostró al alumno")
+    hash_contenido = models.CharField(max_length=64)
+    metodo_auth = models.CharField(max_length=60)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "acuse de calificación"
+        verbose_name_plural = "acuses de calificaciones"
+        ordering = ["-creado"]
+
+
+class SolicitudRevision(models.Model):
+    ABIERTA, RATIFICADA, MODIFICADA, ESCALADA, RESUELTA = "ABIERTA", "RATIFICADA", "MODIFICADA", "ESCALADA", "RESUELTA"
+    ESTADOS = [
+        (ABIERTA, "Esperando respuesta del docente"),
+        (RATIFICADA, "El docente ratificó la calificación"),
+        (MODIFICADA, "El docente modificó la calificación"),
+        (ESCALADA, "Escalada a coordinación / control escolar"),
+        (RESUELTA, "Resuelta por coordinación"),
+    ]
+    calificacion = models.ForeignKey(Calificacion, on_delete=models.PROTECT, related_name="revisiones")
+    version = models.PositiveSmallIntegerField()
+    motivo = models.TextField()
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=ABIERTA)
+    creada = models.DateTimeField(auto_now_add=True)
+    vence_respuesta = models.DateTimeField(null=True, blank=True)
+    respuesta = models.TextField(blank=True)
+    respondida_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                       related_name="+")
+    respondida_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "solicitud de revisión"
+        verbose_name_plural = "solicitudes de revisión"
+        ordering = ["-creada"]
+
+
+class CodigoVerificacion(models.Model):
+    """Código de 6 dígitos enviado al correo para confirmar un enterado o una solicitud."""
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    proposito = models.CharField(max_length=60)
+    codigo_hash = models.CharField(max_length=64)
+    creado = models.DateTimeField(auto_now_add=True)
+    vence = models.DateTimeField()
+    intentos = models.PositiveSmallIntegerField(default=0)
+    usado = models.BooleanField(default=False)
+
+
+class BitacoraEvento(models.Model):
+    """Bitácora encadenada: cada evento guarda el hash del anterior; si alguien altera uno, la cadena se rompe."""
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
+    accion = models.CharField(max_length=60)
+    objeto = models.CharField(max_length=120)
+    datos = models.JSONField(default=dict)
+    creado = models.DateTimeField()
+    hash_prev = models.CharField(max_length=64)
+    hash_actual = models.CharField(max_length=64, unique=True)
+
+    class Meta:
+        verbose_name = "evento de bitácora"
+        verbose_name_plural = "bitácora"
+        ordering = ["-id"]
+
+    def __str__(self):
+        return f"{self.creado:%Y-%m-%d %H:%M} {self.accion} {self.objeto}"
+
+
+class DiaInhabil(models.Model):
+    fecha = models.DateField(unique=True)
+    motivo = models.CharField(max_length=120)
+
+    class Meta:
+        verbose_name = "día inhábil"
+        verbose_name_plural = "días inhábiles"
+        ordering = ["fecha"]
+
+    def __str__(self):
+        return f"{self.fecha} – {self.motivo}"
+
+
+class Acta(models.Model):
+    """Acta de calificaciones de una materia-grupo en un periodo, cerrada con hash y folio verificable."""
+    asignacion = models.ForeignKey(Asignacion, on_delete=models.PROTECT, related_name="actas")
+    periodo = models.ForeignKey(Periodo, on_delete=models.PROTECT, related_name="actas")
+    folio = models.UUIDField(unique=True, editable=False)
+    contenido = models.JSONField()
+    hash_contenido = models.CharField(max_length=64)
+    cerrada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    cerrada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("asignacion", "periodo")]
+        ordering = ["-cerrada_en"]
+
+    def __str__(self):
+        return f"Acta {self.asignacion.materia} {self.asignacion.grupo} · {self.periodo.nombre}"
 
 
 class Aviso(models.Model):

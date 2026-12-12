@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<p><a href="{% url 'panel' %}">← Panel</a></p>
+<h1>Enterados y actas · {{ periodo.nombre }}</h1>
+<p>{% if periodo.publicado %}<span class="etiqueta">Publicado</span>{% else %}<span class="etiqueta cerrada">Sin publicar</span>{% endif %}
+  <span class="sutil">Plazo alumno: {{ periodo.dias_enterado }} días hábiles · Docente: {{ periodo.dias_respuesta_docente }} · Enterado tácito: {{ periodo.permite_enterado_tacito|yesno:"permitido,no permitido" }}</span>
+  · <a href="/administracion/core/periodo/{{ periodo.id }}/change/">cambiar</a></p>
+
+{% if not bitacora.0 %}<ul class="mensajes"><li class="error"><strong>¡Alerta!</strong> La bitácora fue alterada (evento {{ bitacora.2 }}). Revisa la base de datos y tus respaldos.</li></ul>{% endif %}
+
+{% if capturadas_sin_publicar %}
+<div class="tarjeta aviso"><strong>{{ capturadas_sin_publicar }}</strong> calificaciones capturadas aún no son visibles para los alumnos.
+  <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="publicar_nuevas" value="1"><button style="margin-left:.6rem">Publicarlas y avisar</button></form></div>
+{% endif %}
+
+<h2>Por materia</h2>
+<div class="tabla-scroll"><table>
+<thead><tr><th>Materia · grupo</th><th class="num">Esperando enterado</th><th class="num">Enterado</th><th class="num">Tácito</th><th class="num">En revisión</th><th class="num">Escaladas</th><th>Acta</th></tr></thead>
+<tbody>{% for f in filas %}
+<tr><td>{{ f.asig.materia }} · {{ f.asig.grupo }}<div class="sutil">{{ f.asig.maestro }}</div></td>
+  <td class="num">{{ f.c.PUBLICADA|default:0 }}</td><td class="num">{{ f.c.ENTERADO|default:0 }}</td><td class="num">{{ f.c.ENTERADO_TACITO|default:0 }}</td>
+  <td class="num">{{ f.c.EN_REVISION|default:0 }}</td><td class="num">{{ f.c.ESCALADA|default:0 }}</td>
+  <td>{% if f.acta %}<a href="{% url 'ver_acta' f.acta.folio %}">Cerrada ✔</a>
+      {% elif f.lista %}<form method="post" action="{% url 'cerrar_acta' f.asig.id periodo.id %}" onsubmit="return confirm('¿Cerrar el acta? Las calificaciones quedarán definitivas.')">{% csrf_token %}<button style="padding:.3rem .7rem">Cerrar acta</button></form>
+      {% else %}<span class="sutil">{{ f.pendientes }} pendiente(s)</span>{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+
+{% if escaladas %}<h2>Inconformidades escaladas (resuelve coordinación)</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Alumno</th><th>Materia</th><th>Calificación</th><th>Desde</th><th></th></tr></thead><tbody>
+{% for s in escaladas %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }}</td><td>{{ s.calificacion.valor }}</td><td>{{ s.creada|date:"d/m/Y" }}</td><td><a class="boton" style="padding:.3rem .7rem" href="{% url 'resolver_escalada' s.id %}">Resolver</a></td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+
+{% if revisiones_vencidas %}<h2>Revisiones sin respuesta del docente (plazo vencido)</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Alumno</th><th>Materia</th><th>Docente</th><th>Vencía</th></tr></thead><tbody>
+{% for s in revisiones_vencidas %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }}</td><td>{{ s.calificacion.asignacion.maestro }}</td><td class="reprobada">{{ s.vence_respuesta|date:"d/m/Y" }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+
+{% if vencidas %}<h2>Plazo vencido sin enterado</h2>
+<p class="sutil">{% if periodo.permite_enterado_tacito %}Se marcarán como enterado tácito en la próxima revisión diaria si hay prueba de notificación.{% else %}El enterado tácito no está permitido: registra el enterado presencial cuando el alumno firme.{% endif %}</p>
+<div class="tabla-scroll"><table><thead><tr><th>Alumno</th><th>Materia</th><th>Venció</th><th>Avisado por correo</th><th>La vio</th><th></th></tr></thead><tbody>
+{% for c in vencidas %}<tr><td>{{ c.alumno }}</td><td>{{ c.asignacion.materia }} {{ c.asignacion.grupo }}</td><td>{{ c.vence_en|date:"d/m/Y" }}</td>
+<td>{{ c.notificada_en|date:"d/m/Y"|default:"no" }}</td><td>{{ c.vista_en|date:"d/m/Y"|default:"no" }}</td><td><a href="{% url 'calificacion_control' c.id %}">Abrir</a></td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+
+<p class="sutil" style="margin-top:2rem">Bitácora: {{ bitacora.1 }} eventos · {% if bitacora.0 %}cadena íntegra ✔{% else %}ALTERADA{% endif %}</p>
+{% endblock %}

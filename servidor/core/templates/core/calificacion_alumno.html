@@ -1,0 +1,47 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<p><a href="{% url 'alumno_inicio' %}">← Mis calificaciones</a></p>
+<h1>{{ cal.asignacion.materia }}</h1>
+<p class="sutil">{{ cal.asignacion.grupo }} · {{ cal.periodo.nombre }} · Docente: {{ cal.asignacion.maestro }}</p>
+<div class="rejilla">
+  <div class="tarjeta"><div class="sutil">Calificación</div><div class="cifra {% if cal.valor < 6 %}reprobada{% endif %}">{{ cal.valor }}</div><div class="sutil">Versión {{ cal.version }} · Faltas {{ cal.faltas }}</div></div>
+  <div class="tarjeta"><div class="sutil">Estado</div><div style="font-size:1.1rem;font-weight:600;margin:.4rem 0">{{ cal.get_estado_display }}</div>
+    {% if cal.vence_en and cal.estado == "PUBLICADA" %}<div class="sutil">Puedes responder hasta el <strong>{{ cal.vence_en|date:"d/m/Y" }}</strong></div>{% endif %}</div>
+</div>
+{% if cal.observaciones %}<div class="tarjeta"><strong>Observaciones del docente:</strong> {{ cal.observaciones }}</div>{% endif %}
+
+{% for r in revisiones %}
+<div class="tarjeta aviso">
+  <strong>Solicitud de revisión · {{ r.creada|date:"d/m/Y" }}</strong> — {{ r.get_estado_display }}
+  <p><em>Tu motivo:</em> {{ r.motivo }}</p>
+  {% if r.respuesta %}<p><em>Respuesta:</em> {{ r.respuesta }}</p>{% endif %}
+</div>
+{% endfor %}
+
+{% if puede %}
+<div class="tarjeta">
+  <h2 style="margin-top:0">¿Estás de acuerdo con tu calificación?</h2>
+  <form method="post">{% csrf_token %}
+    <label style="font-weight:400"><input type="radio" name="tipo" value="enterado" checked onclick="document.getElementById('motivo').style.display='none'">
+      <strong>Sí, doy mi enterado.</strong> <span class="sutil">«{{ decl_enterado }}»</span></label>
+    <label style="font-weight:400"><input type="radio" name="tipo" value="revision" onclick="document.getElementById('motivo').style.display='block'">
+      <strong>No, {% if escalaria %}quiero que lo revise coordinación{% else %}solicito revisión a mi docente{% endif %}.</strong></label>
+    <div id="motivo" style="display:none"><label>Motivo (explica qué crees que está mal)</label>
+      <textarea name="motivo" rows="4" style="width:100%;padding:.5rem;border:1px solid var(--borde);border-radius:6px" maxlength="2000"></textarea></div>
+    <label>Confirma con tu contraseña</label>
+    <input type="password" name="contrasena" required autocomplete="current-password" style="max-width:320px">
+    <p class="sutil">Después te enviaremos un código de 6 dígitos a tu correo. Esto funciona como tu firma.</p>
+    <p><button type="submit">Continuar</button></p>
+  </form>
+</div>
+{% elif cal.estado == "PUBLICADA" %}
+<div class="tarjeta">El plazo para responder venció. Si tienes una inconformidad, acude a control escolar.</div>
+{% endif %}
+
+{% if acuses %}
+<h2>Comprobantes</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Versión</th><th>Huella (SHA-256)</th></tr></thead><tbody>
+{% for a in acuses %}<tr><td>{{ a.creado|date:"d/m/Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.version }}</td><td><code style="font-size:.78rem">{{ a.hash_contenido|truncatechars:24 }}</code></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endblock %}
