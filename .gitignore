@@ -1,0 +1,14 @@
+# Datos y secretos: NUNCA subir
+servidor/db.sqlite3*
+servidor/clave_secreta.txt
+servidor/respaldos/
+servidor/cache/
+servidor/staticfiles/
+# Entornos y compilados
+venv/
+**/venv/
+__pycache__/
+*.pyc
+escritorio/build/
+escritorio/dist/
+*.spec

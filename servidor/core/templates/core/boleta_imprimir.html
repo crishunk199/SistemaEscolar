@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Boletas · {{ NOMBRE_ESCUELA }}</title>
+<style>
+  @page { size: letter; margin: 1.5cm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color:#111; margin:0; font-size:11pt; }
+  .hoja { page-break-after: always; padding: 1rem 0; max-width: 18.6cm; margin: 0 auto; }
+  .hoja:last-child { page-break-after: auto; }
+  .encabezado { text-align:center; border-bottom:2px solid #1f6f5c; padding-bottom:.5rem; margin-bottom:1rem; }
+  .encabezado h1 { margin:0; font-size:15pt; } .encabezado p { margin:.2rem 0 0; font-size:10pt; color:#444; }
+  .datos { display:flex; flex-wrap:wrap; gap:.3rem 2rem; margin-bottom:1rem; font-size:10.5pt; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { border:1px solid #888; padding:5px 6px; font-size:10.5pt; }
+  th { background:#e6f2ee; } td.num, th.num { text-align:center; }
+  .firmas { display:flex; justify-content:space-around; margin-top:3.5cm; text-align:center; font-size:10pt; }
+  .firmas div { border-top:1px solid #111; width:6cm; padding-top:.3rem; }
+  .no-imprimir { text-align:center; margin:1rem; }
+  @media print { .no-imprimir { display:none; } }
+</style></head>
+<body>
+<div class="no-imprimir"><button onclick="window.print()" style="padding:.6rem 1.2rem;font-size:1rem">Imprimir (tamaño carta)</button></div>
+{% for alumno, b in boletas %}
+<div class="hoja">
+  <div class="encabezado"><h1>{{ NOMBRE_ESCUELA }}</h1><p>Boleta de calificaciones · Ciclo escolar {{ alumno.grupo.ciclo }}</p></div>
+  <div class="datos">
+    <span><strong>Alumno:</strong> {{ alumno.nombre_completo }}</span>
+    <span><strong>Matrícula:</strong> {{ alumno.matricula }}</span>
+    {% if alumno.curp %}<span><strong>CURP:</strong> {{ alumno.curp }}</span>{% endif %}
+    <span><strong>Grupo:</strong> {{ alumno.grupo }} {{ alumno.grupo.turno }}</span>
+  </div>
+  <table>
+    <thead><tr><th>Materia</th>{% for p in b.periodos %}<th class="num">{{ p.nombre }}</th>{% endfor %}<th class="num">Promedio</th><th class="num">Faltas</th></tr></thead>
+    <tbody>
+    {% for m in b.materias %}<tr><td>{{ m.materia }}</td>{% for c in m.celdas %}<td class="num">{% if c %}{{ c.valor }}{% endif %}</td>{% endfor %}<td class="num"><strong>{{ m.promedio|default:"" }}</strong></td><td class="num">{{ m.faltas }}</td></tr>{% endfor %}
+    <tr><td colspan="{{ b.periodos|length|add:1 }}" style="text-align:right"><strong>Promedio general</strong></td><td class="num"><strong>{{ b.promedio_general|default:"" }}</strong></td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="firmas"><div>Director(a)</div><div>Docente titular</div><div>Padre, madre o tutor</div></div>
+</div>
+{% empty %}<p>No hay alumnos en este grupo.</p>
+{% endfor %}
+</body></html>

@@ -1,0 +1,2 @@
+# El programa solo usa la biblioteca estándar. PyInstaller es solo para crear el .exe
+pyinstaller>=6.0

@@ -1,0 +1,154 @@
+"""
+API JSON que usa el programa de escritorio de los maestros.
+
+Autenticación: POST /api/login con usuario y contraseña devuelve una llave.
+Las demás llamadas envían el encabezado  Authorization: Token <llave>
+"""
+import json
+from datetime import timedelta
+from functools import wraps
+
+from django.conf import settings
+from django.contrib.auth import authenticate
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
+
+from .models import Asignacion, CicloEscolar, Periodo, TokenAPI
+from .servicios import (
+    ErrorCaptura, acceso_bloqueado, asignaciones_de, es_admin, guardar_calificaciones, limpiar_fallos,
+    lista_captura, registrar_fallo,
+)
+
+VERSION_API = 1
+
+
+def _error(msg, status=400):
+    return JsonResponse({"ok": False, "error": msg}, status=status)
+
+
+def requiere_token(vista):
+    @wraps(vista)
+    def envoltura(request, *args, **kwargs):
+        encabezado = request.headers.get("Authorization", "")
+        if not encabezado.startswith("Token "):
+            return _error("Falta iniciar sesión", 401)
+        token = TokenAPI.objects.select_related("usuario").filter(llave=encabezado[6:].strip()).first()
+        if not token or not token.usuario.is_active:
+            return _error("La sesión expiró o no es válida. Vuelve a entrar.", 401)
+        ultimo = token.ultimo_uso or token.creado
+        if timezone.now() - ultimo > timedelta(days=settings.DIAS_VIGENCIA_TOKEN):
+            token.delete()
+            return _error("La sesión expiró por falta de uso. Vuelve a entrar.", 401)
+        token.ultimo_uso = timezone.now()
+        token.save(update_fields=["ultimo_uso"])
+        request.user = token.usuario
+        request.token = token
+        return vista(request, *args, **kwargs)
+    return envoltura
+
+
+def _json(request):
+    try:
+        return json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        return None
+
+
+@require_GET
+def estado(request):
+    ciclo = CicloEscolar.actual()
+    return JsonResponse({"ok": True, "version": VERSION_API, "ciclo": str(ciclo) if ciclo else None})
+
+
+@csrf_exempt
+@require_POST
+def login(request):
+    datos = _json(request)
+    if datos is None:
+        return _error("Datos inválidos")
+    usuario = str(datos.get("usuario", ""))
+    if acceso_bloqueado(request, usuario):
+        return _error(f"Demasiados intentos fallidos. Espera {settings.MINUTOS_BLOQUEO} minutos.", 429)
+    user = authenticate(request, username=usuario, password=datos.get("contrasena", ""))
+    if not user:
+        registrar_fallo(request, usuario)
+        return _error("Usuario o contraseña incorrectos", 401)
+    limpiar_fallos(request, usuario)
+    if not (es_admin(user) or hasattr(user, "maestro")):
+        return _error("Esta cuenta no es de maestro", 403)
+    token = TokenAPI.objects.create(usuario=user, equipo=str(datos.get("equipo", ""))[:80])
+    return JsonResponse({
+        "ok": True,
+        "token": token.llave,
+        "nombre": user.get_full_name() or user.username,
+        "es_admin": es_admin(user),
+    })
+
+
+@csrf_exempt
+@require_POST
+@requiere_token
+def logout(request):
+    request.token.delete()
+    return JsonResponse({"ok": True})
+
+
+@require_GET
+@requiere_token
+def mis_clases(request):
+    ciclo = CicloEscolar.actual()
+    return JsonResponse({
+        "ok": True,
+        "ciclo": str(ciclo) if ciclo else None,
+        "periodos": [
+            {"id": p.id, "nombre": p.nombre, "captura_abierta": p.captura_abierta, "publicado": p.publicado}
+            for p in (Periodo.objects.filter(ciclo=ciclo) if ciclo else [])
+        ],
+        "asignaciones": [
+            {"id": a.id, "materia": a.materia.nombre, "grupo": str(a.grupo), "turno": a.grupo.turno,
+             "maestro": str(a.maestro)}
+            for a in asignaciones_de(request.user)
+        ],
+    })
+
+
+def _asig_periodo(request, asignacion_id, periodo_id):
+    asignacion = asignaciones_de(request.user).filter(pk=asignacion_id).first()
+    if not asignacion:
+        return None, None, _error("No tienes acceso a esa materia", 404)
+    periodo = Periodo.objects.filter(pk=periodo_id, ciclo=asignacion.grupo.ciclo).first()
+    if not periodo:
+        return None, None, _error("Periodo no encontrado", 404)
+    return asignacion, periodo, None
+
+
+@csrf_exempt
+@requiere_token
+def calificaciones(request, asignacion_id, periodo_id):
+    asignacion, periodo, err = _asig_periodo(request, asignacion_id, periodo_id)
+    if err:
+        return err
+
+    if request.method == "GET":
+        return JsonResponse({
+            "ok": True,
+            "materia": asignacion.materia.nombre,
+            "grupo": str(asignacion.grupo),
+            "periodo": periodo.nombre,
+            "captura_abierta": periodo.captura_abierta or es_admin(request.user),
+            "alumnos": lista_captura(asignacion, periodo),
+        })
+
+    if request.method == "POST":
+        datos = _json(request)
+        if datos is None or not isinstance(datos.get("calificaciones"), list):
+            return _error("Formato inválido: se esperaba una lista 'calificaciones'")
+        try:
+            n, errores = guardar_calificaciones(request.user, asignacion, periodo, datos["calificaciones"])
+        except ErrorCaptura as e:
+            return _error(str(e), 403)
+        return JsonResponse({"ok": True, "guardadas": n, "errores": errores})
+
+    return _error("Método no permitido", 405)

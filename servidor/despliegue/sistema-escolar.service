@@ -1,0 +1,18 @@
+# /etc/systemd/system/sistema-escolar.service  (servidor Linux)
+[Unit]
+Description=Sistema Escolar (Django + Gunicorn)
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/SistemaEscolar/servidor
+Environment=ESCUELA_DEBUG=0
+Environment=ESCUELA_HTTPS=1
+Environment=ESCUELA_HOSTS=calificaciones.miescuela.mx
+Environment=ESCUELA_NOMBRE=Escuela de Ejemplo
+Environment=ESCUELA_SECRET_KEY=pon-aqui-una-clave-larga-y-secreta
+ExecStart=/opt/SistemaEscolar/servidor/venv/bin/gunicorn escuela.wsgi:application --bind 127.0.0.1:8000 --workers 3
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

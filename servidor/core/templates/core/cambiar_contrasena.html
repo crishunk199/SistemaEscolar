@@ -1,0 +1,14 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<div class="tarjeta" style="max-width:420px">
+  <h1>Cambiar contraseña</h1>
+  <form method="post">{% csrf_token %}
+    {% for campo in form %}
+      <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      <input type="password" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" required>
+      {% for e in campo.errors %}<div class="reprobada sutil">{{ e }}</div>{% endfor %}
+    {% endfor %}
+    <p><button type="submit">Guardar</button></p>
+  </form>
+</div>
+{% endblock %}

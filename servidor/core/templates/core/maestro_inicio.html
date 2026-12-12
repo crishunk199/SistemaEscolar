@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<h1>Captura de calificaciones</h1>
+<p class="sutil">También puedes capturar desde el programa de escritorio instalado en las computadoras de la escuela.</p>
+{% if not periodos %}<div class="tarjeta">No hay un ciclo escolar activo con periodos. Pide a la dirección que lo configure.</div>{% endif %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Materia</th><th>Grupo</th>{% if user.is_staff %}<th>Maestro</th>{% endif %}<th>Capturar periodo</th></tr></thead>
+  <tbody>
+  {% for a in asignaciones %}
+    <tr><td>{{ a.materia }}</td><td>{{ a.grupo }} <span class="sutil">{{ a.grupo.turno }}</span></td>{% if user.is_staff %}<td>{{ a.maestro }}</td>{% endif %}
+      <td>{% for p in periodos %}<a class="boton {% if not p.captura_abierta %}secundario{% endif %}" style="margin:2px;padding:.3rem .7rem" href="{% url 'captura' a.id p.id %}">{{ p.nombre }}</a>{% endfor %}</td></tr>
+  {% empty %}<tr><td colspan="4">No tienes materias asignadas todavía.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

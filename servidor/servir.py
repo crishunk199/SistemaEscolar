@@ -1,0 +1,30 @@
+"""
+Arranca el sistema en modo producción con Waitress (funciona en Windows y Linux).
+  python servir.py            -> escucha en el puerto 8000 de todas las interfaces
+"""
+import os
+import sys
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "escuela.settings")
+os.environ.setdefault("ESCUELA_DEBUG", "0")
+
+from django.core.management import call_command  # noqa: E402
+import django  # noqa: E402
+
+django.setup()
+call_command("migrate", interactive=False, verbosity=0)
+call_command("collectstatic", interactive=False, verbosity=0)
+
+from django.contrib.staticfiles.handlers import StaticFilesHandler  # noqa: E402
+from django.core.wsgi import get_wsgi_application  # noqa: E402
+from waitress import serve  # noqa: E402
+
+puerto = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+print(f"Sistema Escolar en http://0.0.0.0:{puerto}  (Ctrl+C para detener)")
+serve(
+    StaticFilesHandler(get_wsgi_application()),
+    host="0.0.0.0", port=puerto, threads=8,
+    # Confía en los encabezados https solo si vienen de esta misma PC (cloudflared / Nginx locales)
+    trusted_proxy="127.0.0.1",
+    trusted_proxy_headers={"x-forwarded-proto", "x-forwarded-for"},
+)

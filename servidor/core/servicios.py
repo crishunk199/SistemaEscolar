@@ -1,0 +1,172 @@
+"""Lógica compartida entre la página web y la API del programa de escritorio."""
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+
+from .models import Alumno, Asignacion, Calificacion, Periodo
+
+
+class ErrorCaptura(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- límite de intentos de acceso
+
+def _ip(request):
+    reenviada = request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("HTTP_X_FORWARDED_FOR", "")
+    return (reenviada.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")) or "?"
+
+
+def _claves_intento(request, usuario):
+    return [f"intentos:u:{(usuario or '').lower()[:60]}", f"intentos:ip:{_ip(request)}"]
+
+
+def acceso_bloqueado(request, usuario):
+    """True si el usuario (o la IP) ya rebasó los intentos fallidos permitidos."""
+    from django.conf import settings
+    from django.core.cache import cache
+    cu, cip = _claves_intento(request, usuario)
+    return (cache.get(cu, 0) >= settings.INTENTOS_MAXIMOS
+            or cache.get(cip, 0) >= settings.INTENTOS_MAXIMOS * 6)
+
+
+def registrar_fallo(request, usuario):
+    from django.conf import settings
+    from django.core.cache import cache
+    for clave in _claves_intento(request, usuario):
+        cache.set(clave, cache.get(clave, 0) + 1, settings.MINUTOS_BLOQUEO * 60)
+
+
+def limpiar_fallos(request, usuario):
+    from django.core.cache import cache
+    cache.delete(_claves_intento(request, usuario)[0])
+
+
+def es_admin(user):
+    return user.is_authenticated and user.is_staff
+
+
+def asignaciones_de(user):
+    """Asignaciones que el usuario puede capturar (las suyas, o todas si es admin)."""
+    qs = Asignacion.objects.select_related("materia", "grupo", "grupo__ciclo", "maestro__usuario")
+    if es_admin(user):
+        return qs.filter(grupo__ciclo__activo=True)
+    if hasattr(user, "maestro"):
+        return qs.filter(maestro=user.maestro, grupo__ciclo__activo=True)
+    return qs.none()
+
+
+def lista_captura(asignacion, periodo):
+    """Alumnos del grupo con su calificación actual en ese periodo."""
+    existentes = {
+        c.alumno_id: c
+        for c in Calificacion.objects.filter(asignacion=asignacion, periodo=periodo)
+    }
+    filas = []
+    for a in Alumno.objects.filter(grupo=asignacion.grupo, activo=True).select_related("usuario"):
+        c = existentes.get(a.id)
+        filas.append({
+            "alumno_id": a.id,
+            "matricula": a.matricula,
+            "nombre": a.nombre_completo,
+            "valor": str(c.valor) if c else "",
+            "faltas": c.faltas if c else 0,
+            "observaciones": c.observaciones if c else "",
+        })
+    return filas
+
+
+def _a_decimal(valor):
+    try:
+        d = Decimal(str(valor).strip().replace(",", "."))
+    except (InvalidOperation, ValueError):
+        raise ErrorCaptura(f"'{valor}' no es un número válido")
+    if d < 5 or d > 10:
+        raise ErrorCaptura(f"{d} está fuera del rango 5 a 10")
+    return d.quantize(Decimal("0.1"))
+
+
+def guardar_calificaciones(user, asignacion, periodo, renglones):
+    """
+    renglones: lista de dicts {alumno_id, valor, faltas?, observaciones?}.
+    Un valor vacío borra la calificación. Devuelve (guardadas, errores).
+    """
+    if asignacion not in asignaciones_de(user):
+        raise ErrorCaptura("No tienes permiso para capturar en esta materia y grupo")
+    if periodo.ciclo_id != asignacion.grupo.ciclo_id:
+        raise ErrorCaptura("El periodo no corresponde al ciclo del grupo")
+    if not periodo.captura_abierta and not es_admin(user):
+        raise ErrorCaptura(f"La captura del {periodo.nombre} está cerrada")
+
+    ids_validos = set(
+        Alumno.objects.filter(grupo=asignacion.grupo, activo=True).values_list("id", flat=True)
+    )
+    guardadas, errores = 0, []
+    with transaction.atomic():
+        for r in renglones:
+            try:
+                alumno_id = int(r.get("alumno_id"))
+            except (TypeError, ValueError):
+                errores.append({"alumno_id": r.get("alumno_id"), "error": "Alumno inválido"})
+                continue
+            if alumno_id not in ids_validos:
+                errores.append({"alumno_id": alumno_id, "error": "El alumno no pertenece al grupo"})
+                continue
+            valor = str(r.get("valor", "")).strip()
+            if valor == "":
+                Calificacion.objects.filter(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo).delete()
+                continue
+            try:
+                d = _a_decimal(valor)
+                faltas = int(r.get("faltas") or 0)
+                if faltas < 0:
+                    raise ErrorCaptura("Las faltas no pueden ser negativas")
+            except (ErrorCaptura, ValueError) as e:
+                errores.append({"alumno_id": alumno_id, "error": str(e)})
+                continue
+            Calificacion.objects.update_or_create(
+                alumno_id=alumno_id, asignacion=asignacion, periodo=periodo,
+                defaults={
+                    "valor": d,
+                    "faltas": faltas,
+                    "observaciones": str(r.get("observaciones", ""))[:250],
+                    "capturada_por": user,
+                },
+            )
+            guardadas += 1
+    return guardadas, errores
+
+
+def boleta(alumno, solo_publicadas=True):
+    """Tabla materia × periodo con promedios, para el portal y la boleta impresa."""
+    grupo = alumno.grupo
+    if not grupo:
+        return {"periodos": [], "materias": [], "promedio_general": None}
+    periodos = list(Periodo.objects.filter(ciclo=grupo.ciclo))
+    if solo_publicadas:
+        periodos = [p for p in periodos if p.publicado]
+    califs = {
+        (c.asignacion_id, c.periodo_id): c
+        for c in Calificacion.objects.filter(alumno=alumno, periodo__in=periodos)
+    }
+    materias, promedios = [], []
+    for asig in Asignacion.objects.filter(grupo=grupo).select_related("materia", "maestro__usuario"):
+        celdas, valores, faltas = [], [], 0
+        for p in periodos:
+            c = califs.get((asig.id, p.id))
+            celdas.append(c)
+            if c:
+                valores.append(c.valor)
+                faltas += c.faltas
+        prom = (sum(valores) / len(valores)).quantize(Decimal("0.1")) if valores else None
+        if prom is not None:
+            promedios.append(prom)
+        materias.append({
+            "materia": asig.materia.nombre,
+            "maestro": str(asig.maestro),
+            "celdas": celdas,
+            "promedio": prom,
+            "faltas": faltas,
+        })
+    general = (sum(promedios) / len(promedios)).quantize(Decimal("0.1")) if promedios else None
+    return {"periodos": periodos, "materias": materias, "promedio_general": general}

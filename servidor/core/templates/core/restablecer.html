@@ -1,0 +1,21 @@
+{% extends "core/base.html" %}
+{% block contenido %}
+<p><a href="{% url 'panel' %}">← Panel</a></p>
+<h1>Restablecer contraseña</h1>
+<div class="tarjeta" style="max-width:460px">
+  <p class="sutil">Genera una contraseña nueva y quita el bloqueo por intentos fallidos.</p>
+  <form method="post">{% csrf_token %}
+    <label>Matrícula del alumno o usuario del maestro</label>
+    <input type="text" name="usuario" required autofocus>
+    <p><button type="submit">Generar contraseña nueva</button></p>
+  </form>
+</div>
+{% if resultado %}
+<div class="tarjeta aviso" style="max-width:460px">
+  <strong>{{ resultado.nombre|default:resultado.usuario }}</strong><br>
+  Usuario: <code>{{ resultado.usuario }}</code><br>
+  Contraseña nueva: <code style="font-size:1.2rem">{{ resultado.contrasena }}</code>
+  <p class="sutil">Anótala y entrégala; no se volverá a mostrar. Puede cambiarla después en «Contraseña».</p>
+</div>
+{% endif %}
+{% endblock %}

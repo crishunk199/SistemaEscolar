@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}
+{% block titulo %}Entrar · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<div class="tarjeta" style="max-width:380px;margin:3rem auto">
+  <h1>Consulta de calificaciones</h1>
+  <p class="sutil">Alumnos: entra con tu matrícula. Maestros y dirección: con el usuario que te dio control escolar.</p>
+  {% if form.errors %}<ul class="mensajes"><li class="error">Usuario o contraseña incorrectos.</li></ul>{% endif %}
+  <form method="post">{% csrf_token %}
+    <label for="id_username">Usuario o matrícula</label>
+    <input type="text" name="username" id="id_username" autofocus required autocomplete="username">
+    <label for="id_password">Contraseña</label>
+    <input type="password" name="password" id="id_password" required autocomplete="current-password">
+    <p><button type="submit" style="width:100%">Entrar</button></p>
+  </form>
+</div>
+{% endblock %}
