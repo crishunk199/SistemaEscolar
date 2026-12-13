@@ -1,0 +1,82 @@
+{% extends "core/base.html" %}
+{% block titulo %}Aclaraciones y citas · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/maestro/_subnav.html" %}
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1 class="mb-0">Aclaraciones y citas</h1>
+    <div class="small text-body-secondary">Solicitudes de revisión de tus alumnos y las citas que agendan en tu horario de atención.</div></div>
+  <a class="btn btn-primary" href="{% url 'maestro_citar' %}"><i class="bi bi-person-plus me-1"></i>Citar a un alumno</a>
+</div>
+{% if sin_horario %}<div class="alert alert-info d-flex gap-2 align-items-center"><i class="bi bi-clock"></i><div class="me-auto">Aún no publicas tu horario de atención: los alumnos no pueden agendar contigo.</div><a class="btn btn-sm btn-primary" href="{% url 'maestro_horario' %}">Publicar horario</a></div>{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-6">
+    <h2 class="h5 mt-0"><i class="bi bi-chat-square-text me-2"></i>Revisiones por responder <span class="badge text-bg-warning">{{ revisiones|length }}</span></h2>
+    {% for s in revisiones %}
+      <div class="tarea {% if s.vencida %}urgente{% endif %}">
+        <div class="icono"><i class="bi bi-chat-square-text"></i></div>
+        <div class="cuerpo">
+          <div class="titulo">{{ s.calificacion.alumno }}</div>
+          <div class="small text-body-secondary">{{ s.calificacion.asignacion.materia }} {{ s.calificacion.asignacion.grupo }} · {{ s.calificacion.periodo.nombre }} · calificación {{ s.calificacion.valor }}</div>
+          <div class="small">«{{ s.motivo|truncatechars:140 }}»</div>
+          {% for c in s.citas.all %}{% if c.activa %}<div class="small text-success"><i class="bi bi-calendar-check me-1"></i>Cita {{ c.inicio|date:"d/m H:i" }}</div>{% endif %}{% endfor %}
+        </div>
+        <div class="d-flex flex-column align-items-end gap-1">
+          <span class="plazo">antes del {{ s.vence_respuesta|date:"d/m" }}</span>
+          <a class="btn btn-sm btn-primary" href="{% url 'revision_responder' s.id %}">Responder</a>
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'maestro_citar' %}?revision={{ s.id }}">Citar</a>
+        </div>
+      </div>
+    {% empty %}<div class="al-dia"><i class="bi bi-check2-all fs-4"></i>No tienes revisiones pendientes.</div>{% endfor %}
+
+    {% if por_cerrar %}
+    <h2 class="h5 mt-4"><i class="bi bi-clipboard-check me-2"></i>¿Cómo fueron estas citas?</h2>
+    {% for c in por_cerrar %}
+      <div class="card shadow-sm mb-2"><div class="card-body py-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center"><div class="me-auto"><strong>{{ c.alumno }}</strong> · {{ c.inicio|date:"d/m H:i" }}<div class="small text-body-secondary">{{ c.motivo|truncatechars:100 }}</div></div></div>
+        <form method="post" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="cita" value="{{ c.id }}">
+          <input class="form-control form-control-sm flex-grow-1" style="min-width:200px" name="nota" maxlength="500" placeholder="Acuerdos o resumen (opcional)">
+          <button class="btn btn-sm btn-primary" name="accion" value="atendida"><i class="bi bi-check2 me-1"></i>Atendida</button>
+          <button class="btn btn-sm btn-outline-secondary" name="accion" value="no_asistio">No asistió</button>
+        </form>
+      </div></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="col-xl-6">
+    <h2 class="h5 mt-0"><i class="bi bi-bell me-2"></i>Por confirmar <span class="badge text-bg-secondary">{{ por_confirmar|length }}</span></h2>
+    {% for c in por_confirmar %}
+      <div class="card shadow-sm mb-2 border-warning-subtle"><div class="card-body">
+        <div class="d-flex flex-wrap gap-2"><div class="me-auto"><strong>{{ c.alumno }}</strong> <span class="small text-body-secondary">· {{ c.alumno.grupo }}</span>
+          <div class="small">{{ c.inicio|date:"l j \d\e F, H:i" }} · {{ c.lugar }} · {{ c.get_tipo_display }}{% if c.calificacion %} ({{ c.calificacion.asignacion.materia }} {{ c.calificacion.periodo.nombre }}: {{ c.calificacion.valor }}){% endif %}</div>
+          <div class="small text-body-secondary">«{{ c.motivo }}»</div></div></div>
+        <form method="post" class="d-flex flex-wrap gap-2 mt-2 align-items-center">{% csrf_token %}<input type="hidden" name="cita" value="{{ c.id }}">
+          <button class="btn btn-sm btn-primary" name="accion" value="confirmar"><i class="bi bi-check2 me-1"></i>Confirmar</button>
+          <input type="datetime-local" class="form-control form-control-sm" style="max-width:210px" name="inicio" aria-label="Nueva fecha y hora">
+          <button class="btn btn-sm btn-outline-primary" name="accion" value="reprogramar">Mover a esta hora</button>
+          <button class="btn btn-sm btn-link text-danger" name="accion" value="cancelar" data-sin-spinner="1">Cancelar</button>
+        </form>
+      </div></div>
+    {% empty %}<p class="text-body-secondary small">Nada por confirmar.</p>{% endfor %}
+
+    <h2 class="h5 mt-4" id="citas"><i class="bi bi-calendar-week me-2"></i>Próximas citas</h2>
+    {% for c in proximas %}
+      <div class="tarea ok">
+        <div class="icono"><i class="bi bi-calendar-check"></i></div>
+        <div class="cuerpo"><div class="titulo">{{ c.inicio|date:"D j M · H:i" }} · {{ c.alumno }}</div>
+          <div class="small text-body-secondary">{{ c.lugar }} · {{ c.get_tipo_display }} · «{{ c.motivo|truncatechars:80 }}»</div></div>
+        <form method="post" data-confirmar="¿Cancelar la cita con {{ c.alumno }}? Le avisaremos por correo.">{% csrf_token %}<input type="hidden" name="cita" value="{{ c.id }}">
+          <button class="btn btn-sm btn-link text-danger p-0" name="accion" value="cancelar">Cancelar</button></form>
+      </div>
+    {% empty %}<p class="text-body-secondary small">Sin citas confirmadas.</p>{% endfor %}
+
+    {% if historial %}
+    <details class="mt-4"><summary class="fw-semibold">Historial de citas ({{ historial|length }})</summary>
+      <div class="tabla-scroll mt-2"><table><thead><tr><th>Fecha</th><th>Alumno</th><th>Resultado</th></tr></thead><tbody>
+      {% for c in historial %}<tr><td>{{ c.inicio|date:"d/m/Y H:i" }}</td><td>{{ c.alumno }}</td><td><span class="etiqueta {% if c.estado == 'ATENDIDA' %}ok{% else %}cerrada{% endif %}">{{ c.get_estado_display }}</span>{% if c.nota %}<div class="small text-body-secondary">{{ c.nota|truncatechars:80 }}</div>{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div></details>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

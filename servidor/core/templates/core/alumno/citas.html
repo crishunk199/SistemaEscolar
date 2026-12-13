@@ -1,0 +1,55 @@
+{% extends "core/base.html" %}
+{% block titulo %}Citas · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/alumno/_subnav.html" %}
+<h1>Citas con mis docentes</h1>
+<p class="text-body-secondary">Para aclarar una calificación o pedir asesoría, elige a tu docente y un horario de su atención.</p>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <h2 class="h5 mt-0">Próximas</h2>
+    {% for c in proximas %}
+      <div class="tarea {% if c.estado == 'CONFIRMADA' %}ok{% else %}info{% endif %}">
+        <div class="icono"><i class="bi bi-calendar-event"></i></div>
+        <div class="cuerpo">
+          <div class="titulo">{{ c.inicio|date:"l j \d\e F" }} · {{ c.inicio|date:"H:i" }}–{{ c.fin|date:"H:i" }}</div>
+          <div class="small text-body-secondary">{{ c.maestro }} · {{ c.lugar }} · {{ c.get_tipo_display }}{% if c.calificacion %} de {{ c.calificacion.asignacion.materia }}{% endif %}</div>
+          {% if c.citada_por_docente %}<div class="small"><i class="bi bi-info-circle me-1"></i>Tu docente te citó: {{ c.motivo|truncatechars:120 }}</div>{% endif %}
+          {% if c.nota %}<div class="small fst-italic">{{ c.nota }}</div>{% endif %}
+        </div>
+        <div class="d-flex flex-column align-items-end gap-1">
+          <span class="etiqueta {% if c.estado == 'CONFIRMADA' %}ok{% else %}pendiente{% endif %}">{{ c.get_estado_display|truncatewords:2 }}</span>
+          <form method="post" data-confirmar="¿Cancelar la cita del {{ c.inicio|date:'d/m H:i' }}?">{% csrf_token %}
+            <input type="hidden" name="cancelar" value="{{ c.id }}"><button class="btn btn-sm btn-link text-danger p-0">Cancelar</button></form>
+        </div>
+      </div>
+    {% empty %}
+      <p class="text-body-secondary">No tienes citas próximas.</p>
+    {% endfor %}
+
+    {% if anteriores %}
+    <h2 class="h5 mt-4">Anteriores</h2>
+    <div class="tabla-scroll"><table>
+      <thead><tr><th>Fecha</th><th>Docente</th><th>Asunto</th><th>Resultado</th></tr></thead>
+      <tbody>{% for c in anteriores %}<tr><td>{{ c.inicio|date:"d/m/Y H:i" }}</td><td>{{ c.maestro }}</td><td>{{ c.get_tipo_display }}</td>
+        <td><span class="etiqueta {% if c.estado == 'ATENDIDA' %}ok{% else %}cerrada{% endif %}">{{ c.get_estado_display }}</span>{% if c.nota %}<div class="small text-body-secondary">{{ c.nota|truncatechars:90 }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </div>
+  <div class="col-lg-5">
+    <h2 class="h5 mt-0">Agendar con</h2>
+    <div class="list-group shadow-sm">
+    {% for d in docentes %}
+      <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" href="{% url 'alumno_agendar' d.id %}">
+        <div class="avatar-upn rounded-circle d-grid flex-none" style="width:40px;height:40px;place-items:center">{{ d.usuario.first_name|first }}{{ d.usuario.last_name|first }}</div>
+        <div class="me-auto"><div class="fw-semibold">{{ d }}</div>
+          <div class="small text-body-secondary">{% for h in d.horarios.all %}{% if h.activo %}{{ h.get_dia_display|slice:":3" }} {{ h.inicio|time:"H:i" }}{% if not forloop.last %} · {% endif %}{% endif %}{% empty %}Sin horario de atención publicado{% endfor %}</div></div>
+        <i class="bi bi-chevron-right"></i>
+      </a>
+    {% empty %}
+      <div class="list-group-item text-body-secondary">No tienes docentes asignados.</div>
+    {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

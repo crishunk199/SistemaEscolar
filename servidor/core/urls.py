@@ -1,36 +1,59 @@
 from django.urls import path
 
-from . import api, views, views_enterado as ve
+from . import api, views, views_alumno as va, views_enterado as ve, views_gestion as vg, views_maestro as vm
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
-    # Alumnos
-    path("alumno/", views.alumno_inicio, name="alumno_inicio"),
+    # ---------------------------------------------------------------- alumno
+    path("alumno/", va.inicio, name="alumno_inicio"),
+    path("alumno/calificaciones/", va.calificaciones, name="alumno_calificaciones"),
+    path("alumno/historial/", va.historial, name="alumno_historial"),
+    path("alumno/tramites/", va.tramites, name="alumno_tramites"),
+    path("alumno/citas/", va.citas, name="alumno_citas"),
+    path("alumno/citas/agendar/<int:maestro_id>/", va.agendar, name="alumno_agendar"),
     path("alumno/boleta/", views.alumno_boleta_imprimir, name="alumno_boleta"),
     path("alumno/calificacion/<int:cal_id>/", ve.calificacion_alumno, name="calificacion_alumno"),
     path("alumno/calificacion/<int:cal_id>/confirmar/", ve.confirmar_acuse, name="confirmar_acuse"),
-    # Maestros (versión web, por si no tienen el programa a la mano)
-    path("maestro/", views.maestro_inicio, name="maestro_inicio"),
+    # ---------------------------------------------------------------- docente
+    path("maestro/", vm.inicio, name="maestro_inicio"),
     path("maestro/captura/<int:asignacion_id>/<int:periodo_id>/", views.captura, name="captura"),
+    path("maestro/excel/", vm.excel_subir, name="maestro_excel"),
+    path("maestro/excel/plantilla/<int:periodo_id>/", vm.excel_plantilla, name="maestro_excel_plantilla"),
+    path("maestro/aclaraciones/", vm.aclaraciones, name="maestro_aclaraciones"),
+    path("maestro/aclaraciones/citar/", vm.citar, name="maestro_citar"),
+    path("maestro/horario/", vm.horario, name="maestro_horario"),
     path("maestro/revision/<int:sol_id>/", ve.revision_responder, name="revision_responder"),
-    # Dirección / control escolar
-    path("panel/", views.panel, name="panel"),
-    path("panel/grupo/<int:grupo_id>/boletas/", views.boletas_grupo, name="boletas_grupo"),
-    path("panel/grupo/<int:grupo_id>/exportar/", views.exportar_grupo, name="exportar_grupo"),
+    # ---------------------------------------------------------------- personal administrativo
+    path("panel/", vg.panel, name="panel"),
+    path("panel/personal/", vg.personal, name="gestion_personal"),
+    path("panel/alumnos/", vg.alumnos, name="gestion_alumnos"),
+    path("panel/alumnos/<int:alumno_id>/", vg.ficha_alumno, name="gestion_ficha_alumno"),
     path("panel/importar-alumnos/", views.importar_alumnos, name="importar_alumnos"),
     path("panel/importar-alumnos/contrasenas/", views.descargar_credenciales, name="descargar_credenciales"),
+    path("panel/tramites/", vg.tramites, name="gestion_tramites"),
+    path("panel/tramites/<int:tramite_id>/documento/", vg.documento_tramite, name="gestion_documento_tramite"),
+    path("panel/periodos/", vg.periodos, name="gestion_periodos"),
+    path("panel/dias-inhabiles/", vg.inhabiles, name="gestion_inhabiles"),
     path("panel/maestros/", views.nuevo_maestro, name="nuevo_maestro"),
+    path("panel/asignaciones/", vg.asignaciones, name="gestion_asignaciones"),
+    path("panel/revisiones/", vg.revisiones, name="gestion_revisiones"),
+    path("panel/avisos/", vg.avisos, name="gestion_avisos"),
+    path("panel/bitacora/", vg.bitacora, name="gestion_bitacora"),
     path("panel/restablecer/", views.restablecer_contrasena, name="restablecer"),
+    path("panel/grupo/<int:grupo_id>/boletas/", views.boletas_grupo, name="boletas_grupo"),
+    path("panel/grupo/<int:grupo_id>/exportar/", views.exportar_grupo, name="exportar_grupo"),
     path("panel/seguimiento/<int:periodo_id>/", ve.seguimiento, name="seguimiento"),
     path("panel/calificacion/<int:cal_id>/", ve.calificacion_control, name="calificacion_control"),
     path("panel/escalada/<int:sol_id>/", ve.resolver_escalada, name="resolver_escalada"),
     path("panel/acta/cerrar/<int:asignacion_id>/<int:periodo_id>/", ve.cerrar_acta, name="cerrar_acta"),
     path("acta/<uuid:folio>/", ve.ver_acta, name="ver_acta"),
     path("verificar/<uuid:folio>/", ve.verificar_acta, name="verificar_acta"),
-    # API del programa de escritorio
+    # ---------------------------------------------------------------- API del programa de escritorio
     path("api/estado", api.estado),
     path("api/login", api.login),
     path("api/logout", api.logout),
     path("api/mis-clases", api.mis_clases),
     path("api/calificaciones/<int:asignacion_id>/<int:periodo_id>", api.calificaciones),
+    path("api/excel/plantilla/<int:periodo_id>", api.excel_plantilla),
+    path("api/excel/importar", api.excel_importar),
 ]

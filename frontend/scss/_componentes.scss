@@ -161,7 +161,12 @@ kbd { background: var(--upn-marca); color: #{$crema}; }
     display: grid; place-items: center; box-shadow: none !important;
     &[aria-expanded="true"] { background: var(--upn-cabecera-texto); .navbar-toggler-icon { filter: invert(1); } }
   }
-  @include media-breakpoint-down(lg) {
+  @include media-breakpoint-up(xl) {
+    .navbar-toggler { display: none; }
+    .navbar-brand { flex: 0 1 auto; }
+    .nav-link { padding-inline: .55rem !important; }
+  }
+  @include media-breakpoint-down(xl) {
     .navbar-collapse { flex-basis: 100%; }
     .navbar-nav { margin-top: .6rem; padding-top: .3rem; border-top: 2px solid var(--upn-borde-fuerte); }
     .nav-link { padding: .85rem .25rem !important; border-bottom: 1px solid var(--bs-border-color); font-size: 1.05rem; }

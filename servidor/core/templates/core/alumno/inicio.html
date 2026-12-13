@@ -1,0 +1,117 @@
+{% extends "core/base.html" %}
+{% block titulo %}Inicio · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/alumno/_subnav.html" %}
+<div class="cabeza-persona">
+  <div class="avatar-upn">{{ alumno.usuario.first_name|first }}{{ alumno.usuario.last_name|first }}</div>
+  <div class="me-auto min-w-0">
+    <h1>Hola, {{ alumno.usuario.first_name|default:alumno.nombre_completo }}</h1>
+    <div class="small text-body-secondary">Matrícula {{ alumno.matricula }}{% if alumno.grupo %} · {{ alumno.grupo }} {{ alumno.grupo.turno }} · Ciclo {{ alumno.grupo.ciclo }}{% endif %}</div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- 1. Lo que necesitas hacer -->
+  <div class="col-lg-7">
+    <h2 class="h5 mt-0"><i class="bi bi-list-check me-2"></i>Lo que necesitas hacer</h2>
+    {% if pendientes|length > 3 %}
+      {% with c=pendientes.0 %}
+      <a class="tarea {% if c.dias is not None and c.dias <= 1 %}urgente{% endif %}" href="{% url 'alumno_calificaciones' %}">
+        <div class="icono"><i class="bi bi-pen"></i></div>
+        <div class="cuerpo"><div class="titulo">{{ pendientes|length }} calificaciones esperan tu enterado</div>
+          <div class="small text-body-secondary">{% for p in pendientes %}{{ p.asignacion.materia }}{% if not forloop.last %}, {% endif %}{% endfor %}. Revisa cada una y confirma o pide revisión.</div></div>
+        {% if c.vence_en %}<div class="plazo">{% if c.dias <= 0 %}vence hoy{% elif c.dias == 1 %}vence mañana{% else %}{{ c.dias }} días{% endif %}</div>{% endif %}
+      </a>
+      {% endwith %}
+    {% else %}
+    {% for c in pendientes %}
+      <a class="tarea {% if c.dias is not None and c.dias <= 1 %}urgente{% endif %}" href="{% url 'calificacion_alumno' c.id %}">
+        <div class="icono"><i class="bi bi-pen"></i></div>
+        <div class="cuerpo"><div class="titulo">Da tu enterado de {{ c.asignacion.materia }}</div>
+          <div class="small text-body-secondary">{{ c.periodo.nombre }} · calificación <strong>{{ c.valor }}</strong> · confirma o pide revisión</div></div>
+        {% if c.vence_en %}<div class="plazo">{% if c.dias <= 0 %}vence hoy{% elif c.dias == 1 %}vence mañana{% else %}{{ c.dias }} días{% endif %}</div>{% endif %}
+      </a>
+    {% endfor %}
+    {% endif %}
+    {% for c in citas %}
+      <a class="tarea info" href="{% url 'alumno_citas' %}">
+        <div class="icono"><i class="bi bi-calendar-event"></i></div>
+        <div class="cuerpo"><div class="titulo">Cita con {{ c.maestro }}</div>
+          <div class="small text-body-secondary">{{ c.inicio|date:"l j \d\e F, H:i" }} · {{ c.lugar }} · {{ c.get_estado_display }}</div></div>
+      </a>
+    {% endfor %}
+    {% for t in tramites %}
+      <a class="tarea {% if t.estado == 'LISTO' %}ok{% else %}info{% endif %}" href="{% url 'alumno_tramites' %}">
+        <div class="icono"><i class="bi {% if t.estado == 'LISTO' %}bi-check2-circle{% else %}bi-file-earmark-text{% endif %}"></i></div>
+        <div class="cuerpo"><div class="titulo">{% if t.estado == 'LISTO' %}Pasa por tu {{ t.get_tipo_display|lower }}{% else %}{{ t.get_tipo_display }}{% endif %}</div>
+          <div class="small text-body-secondary">Folio {{ t.folio }} · {{ t.get_estado_display }}</div></div>
+      </a>
+    {% endfor %}
+    {% for c in en_revision %}
+      <a class="tarea info" href="{% url 'calificacion_alumno' c.id %}">
+        <div class="icono"><i class="bi bi-hourglass-split"></i></div>
+        <div class="cuerpo"><div class="titulo">Revisión de {{ c.asignacion.materia }} en curso</div>
+          <div class="small text-body-secondary">{{ c.get_estado_display }}. Te avisaremos por correo.</div></div>
+      </a>
+    {% endfor %}
+    {% if not pendientes and not citas and not tramites and not en_revision %}
+      <div class="al-dia"><i class="bi bi-check2-all fs-3"></i><div>Estás al día.<div class="small fw-normal">No tienes enterados, citas ni trámites pendientes.</div></div></div>
+    {% endif %}
+
+    {% for a in avisos %}
+      <div class="alert bg-marca-suave border-0 aviso d-flex gap-2 mt-3 mb-0"><i class="bi bi-megaphone-fill text-marca"></i>
+        <div><strong>{{ a.titulo }}</strong> <span class="small text-body-secondary">· {{ a.publicado|date:"j M Y" }}</span><div>{{ a.texto|linebreaksbr }}</div></div></div>
+    {% endfor %}
+  </div>
+
+  <!-- 2. Cómo voy -->
+  <div class="col-lg-5">
+    <h2 class="h5 mt-0"><i class="bi bi-graph-up me-2"></i>Cómo voy {% if alumno.grupo %}<span class="fw-normal small text-body-secondary">· ciclo {{ alumno.grupo.ciclo }}</span>{% endif %}</h2>
+    {% if b.periodos %}
+    <div class="card shadow-sm"><div class="card-body">
+      <div class="d-flex align-items-end justify-content-between mb-2">
+        <div><div class="small text-body-secondary">Promedio general</div><div class="cifra">{{ b.promedio_general|default:"–" }}</div></div>
+        <div class="text-end small text-body-secondary">hasta {{ ultimo_periodo.nombre }}</div>
+      </div>
+      <div class="medidor mb-3"><span style="width:{% widthratio b.promedio_general|default:0 10 100 %}%"></span></div>
+      <div class="row text-center g-2">
+        <div class="col-4"><div class="fw-bold fs-4">{{ aprobadas }}<span class="fs-6 text-body-secondary">/{{ materias|length }}</span></div><div class="small text-body-secondary">aprobando</div></div>
+        <div class="col-4"><div class="fw-bold fs-4 {% if riesgo %}text-danger{% endif %}">{{ riesgo|length }}</div><div class="small text-body-secondary">en riesgo</div></div>
+        <div class="col-4"><div class="fw-bold fs-4">{{ faltas }}</div><div class="small text-body-secondary">faltas</div></div>
+      </div>
+      {% if riesgo %}<div class="alert alert-warning small mt-3 mb-0 py-2"><i class="bi bi-exclamation-triangle me-1"></i>
+        Vas abajo de 6 en {% for m in riesgo %}<strong>{{ m.materia }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}. Agenda una <a href="{% url 'alumno_citas' %}">asesoría con tu docente</a>.</div>{% endif %}
+    </div></div>
+    {% else %}
+      <div class="card shadow-sm"><div class="card-body text-body-secondary"><i class="bi bi-hourglass me-2"></i>Todavía no hay calificaciones publicadas. Te llegará un correo cuando control escolar las publique.</div></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if materias and b.periodos %}
+<div class="d-flex flex-wrap align-items-center gap-2 mt-4 mb-2">
+  <h2 class="h5 m-0 me-auto"><i class="bi bi-journal-bookmark me-2"></i>Mis materias · {{ ultimo_periodo.nombre }}</h2>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'alumno_calificaciones' %}"><i class="bi bi-table me-1"></i>Ver boleta completa</a>
+</div>
+<div class="materias-grid">
+  {% for m in materias %}
+  <a class="materia-card {% if m.riesgo %}riesgo{% endif %}" href="{% if m.actual %}{% url 'calificacion_alumno' m.actual.id %}{% else %}{% url 'alumno_calificaciones' %}{% endif %}">
+    <div class="nombre">{{ m.materia }}</div>
+    <div class="docente">{{ m.maestro }}</div>
+    <div class="d-flex align-items-baseline gap-2 mt-1">
+      <span class="valor {% if m.actual and m.actual.valor < 6 %}reprobada{% endif %}">{{ m.actual.valor|default:"–" }}</span>
+      {% if m.tendencia == "sube" %}<span class="tendencia sube"><i class="bi bi-arrow-up-right"></i> subió</span>
+      {% elif m.tendencia == "baja" %}<span class="tendencia baja"><i class="bi bi-arrow-down-right"></i> bajó</span>
+      {% elif m.tendencia == "igual" %}<span class="tendencia igual"><i class="bi bi-arrow-right"></i> igual</span>{% endif %}
+    </div>
+    <div class="pie">
+      <span>Promedio {{ m.promedio|default:"–" }} · {{ m.faltas }} faltas</span>
+      {% if m.actual.estado == "PUBLICADA" %}<span class="etiqueta pendiente">Dar enterado</span>
+      {% elif m.actual.estado == "EN_REVISION" or m.actual.estado == "ESCALADA" %}<span class="etiqueta revision">En revisión</span>
+      {% elif m.actual %}<span class="etiqueta ok"><i class="bi bi-check2"></i> {{ m.actual.get_estado_display|truncatewords:2 }}</span>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

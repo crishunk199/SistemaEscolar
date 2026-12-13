@@ -1,0 +1,113 @@
+// ============================================================
+//  Módulos por rol: portal del alumno, panel del docente y del personal
+// ============================================================
+
+// ---------- Submenú de sección (pestañas que se deslizan en el celular) ----------
+.subnav {
+  display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .25rem; margin-bottom: 1.25rem;
+  -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar { display: none; }
+  a {
+    flex: none; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border-radius: 50rem;
+    font-weight: 600; font-size: .92rem; text-decoration: none !important; color: var(--upn-enlace) !important;
+    border: 2px solid var(--upn-borde-fuerte); background: var(--bs-card-bg);
+    &.active { background: var(--upn-boton); color: var(--upn-boton-texto) !important; }
+    &:hover:not(.active) { background: var(--upn-suave); }
+  }
+  .badge { font-size: .7rem; }
+}
+
+// ---------- Encabezado de persona ----------
+.cabeza-persona {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1.25rem;
+  .avatar-upn { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+                font-weight: 800; font-size: 1.35rem; color: var(--upn-enlace); flex: none; }
+  h1 { margin: 0; font-size: clamp(1.35rem, 4vw, 1.9rem); }
+}
+.chip-rol { display: inline-flex; align-items: center; gap: .3rem; font-size: .78rem; font-weight: 700;
+            padding: .15rem .65rem; border-radius: 50rem; background: var(--upn-boton); color: var(--upn-boton-texto); }
+
+// ---------- Tareas pendientes ("lo que necesitas hacer") ----------
+.tarea {
+  display: flex; align-items: center; gap: .9rem; padding: .85rem 1rem; border-radius: $border-radius-lg;
+  background: var(--bs-card-bg); border: 1px solid var(--bs-border-color); border-left: 5px solid var(--upn-acento);
+  text-decoration: none; color: inherit; transition: transform .12s ease, box-shadow .12s ease;
+  & + & { margin-top: .6rem; }
+  &:hover { transform: translateY(-1px); box-shadow: 0 .35rem .9rem rgba(0,0,0,.08); color: inherit; }
+  .icono { width: 42px; height: 42px; border-radius: 12px; flex: none; display: grid; place-items: center;
+           font-size: 1.2rem; background: #F4E1B5; color: #6A4708; }
+  .cuerpo { flex: 1; min-width: 0; }
+  .titulo { font-weight: 700; }
+  .plazo { font-size: .8rem; font-weight: 700; white-space: nowrap; }
+  &.urgente { border-left-color: var(--bs-danger); .plazo { color: var(--bs-danger); } }
+  &.info .icono { background: var(--upn-suave); color: var(--upn-enlace); }
+  &.ok .icono { background: #DDE6CC; color: #34491C; }
+}
+.al-dia { display: flex; align-items: center; gap: .9rem; padding: 1rem; border-radius: $border-radius-lg;
+          background: #DDE6CC; color: #34491C; font-weight: 600;
+          [data-bs-theme="dark"] & { background: #34491C; color: #DDE6CC; } }
+
+// ---------- Tarjeta por materia ----------
+.materias-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.materia-card {
+  display: flex; flex-direction: column; gap: .35rem; padding: 1rem; border-radius: $border-radius-lg;
+  background: var(--bs-card-bg); border: 2px solid var(--bs-border-color); text-decoration: none; color: inherit;
+  &:hover { border-color: var(--upn-borde-fuerte); color: inherit; }
+  &.riesgo { border-color: var(--bs-danger-border-subtle); }
+  .nombre { font-weight: 700; line-height: 1.2; }
+  .docente { font-size: .8rem; color: var(--bs-secondary-color); }
+  .valor { font-size: 2.1rem; font-weight: 800; line-height: 1; color: var(--upn-enlace); font-family: $headings-font-family; }
+  .valor.reprobada { color: var(--bs-danger); }
+  .tendencia { font-size: .85rem; font-weight: 700;
+               &.sube { color: #4E7A28; } &.baja { color: var(--bs-danger); } &.igual { color: var(--bs-secondary-color); } }
+  .pie { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: auto;
+         font-size: .8rem; color: var(--bs-secondary-color);
+         .etiqueta { white-space: nowrap; flex: none; } }
+}
+
+// ---------- Barra de promedio (0-10) ----------
+.medidor { height: 8px; border-radius: 4px; background: var(--upn-suave); overflow: hidden;
+  span { display: block; height: 100%; background: var(--upn-acento); border-radius: 4px; } }
+
+// ---------- Línea de tiempo (historial de trámites) ----------
+.linea-tiempo {
+  list-style: none; padding: 0; margin: 0; position: relative;
+  &::before { content: ""; position: absolute; left: 19px; top: 6px; bottom: 6px; width: 2px; background: var(--bs-border-color); }
+  > li { position: relative; padding-left: 54px; padding-bottom: 1.1rem; }
+  .punto { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; display: grid;
+           place-items: center; background: var(--bs-card-bg); border: 2px solid var(--upn-borde-fuerte);
+           color: var(--upn-enlace); }
+  .fecha { font-size: .78rem; color: var(--bs-secondary-color); }
+}
+
+// ---------- Espacios para agendar cita ----------
+.dias-citas { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.dia-citas { border: 1px solid var(--bs-border-color); border-radius: $border-radius-lg; padding: .8rem; background: var(--bs-card-bg);
+  .titulo-dia { font-weight: 700; margin-bottom: .5rem; text-transform: capitalize; } }
+.espacios { display: flex; flex-wrap: wrap; gap: .4rem; }
+.espacio {
+  .btn-check + label { border: 2px solid var(--upn-borde-fuerte); color: var(--upn-enlace); font-weight: 700;
+                       border-radius: 10px; padding: .3rem .65rem; font-variant-numeric: tabular-nums; }
+  .btn-check:checked + label { background: var(--upn-boton); color: var(--upn-boton-texto); }
+}
+
+// ---------- Matriz de permisos ----------
+.matriz { td.si { color: #4E7A28; font-weight: 700; } td.no { color: var(--bs-secondary-color); opacity: .5; } }
+
+// ---------- Documentos para imprimir (tamaño carta, México) ----------
+.hoja-carta {
+  max-width: 21.6cm; margin: 0 auto; background: #fff; color: #222; padding: 1.8cm 2cm; box-shadow: 0 .5rem 1.5rem rgba(0,0,0,.12);
+  font-size: 11pt; line-height: 1.5;
+  h1, h2, h3 { color: #222; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt;
+          th, td { border: 1px solid #999; padding: .25rem .4rem; } th { background: #eee; } }
+  .firma { margin-top: 2.2cm; text-align: center; .linea { border-top: 1px solid #222; width: 60%; margin: 0 auto .3rem; } }
+}
+@media print {
+  @page { size: letter; margin: 1.5cm; }
+  .no-imprimir, .barra-upn, .cenefa, .pie-upn, .subnav, #toasts { display: none !important; }
+  body { background: #fff !important; }
+  .hoja-carta { box-shadow: none; padding: 0; max-width: none; }
+  main { padding: 0 !important; }
+}
+.min-w-0 { min-width: 0; }

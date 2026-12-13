@@ -1,0 +1,9 @@
+{% with n=request.resolver_match.url_name %}
+<nav class="subnav d-xl-none" aria-label="Secciones del alumno">
+  <a href="{% url 'alumno_inicio' %}" class="{% if n == 'alumno_inicio' %}active{% endif %}"><i class="bi bi-house"></i>Inicio{% if PEND_ALUMNO %} <span class="badge rounded-pill text-bg-warning">{{ PEND_ALUMNO }}</span>{% endif %}</a>
+  <a href="{% url 'alumno_calificaciones' %}" class="{% if n == 'alumno_calificaciones' %}active{% endif %}"><i class="bi bi-mortarboard"></i>Calificaciones</a>
+  <a href="{% url 'alumno_historial' %}" class="{% if n == 'alumno_historial' %}active{% endif %}"><i class="bi bi-clock-history"></i>Historial</a>
+  <a href="{% url 'alumno_tramites' %}" class="{% if n == 'alumno_tramites' %}active{% endif %}"><i class="bi bi-file-earmark-text"></i>Trámites</a>
+  <a href="{% url 'alumno_citas' %}" class="{% if n == 'alumno_citas' or n == 'alumno_agendar' %}active{% endif %}"><i class="bi bi-calendar-event"></i>Citas</a>
+</nav>
+{% endwith %}

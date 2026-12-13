@@ -9,18 +9,16 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
-from django.db.models import Avg, Count, Q
+
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .flujo import registrar_evento
-from .models import Alumno, Asignacion, Aviso, Calificacion, CicloEscolar, Grupo, Maestro, Periodo
-from .servicios import (
-    ErrorCaptura, EscritorCSV, asignaciones_de, boleta, es_admin, guardar_calificaciones, lista_captura,
-)
+from .models import Alumno, Calificacion, CicloEscolar, Grupo, Maestro, Periodo
+from .roles import es_personal, es_root, requiere
+from .servicios import ErrorCaptura, EscritorCSV, asignaciones_de, boleta, guardar_calificaciones, lista_captura
 
 User = get_user_model()
-solo_admin = user_passes_test(es_admin)
 
 
 def inicio(request):
@@ -29,7 +27,7 @@ def inicio(request):
         from django.contrib.auth.forms import AuthenticationForm
         return render(request, "core/portal.html", {"form": AuthenticationForm(request)})
     u = request.user
-    if es_admin(u):
+    if es_personal(u):
         return redirect("panel")
     if hasattr(u, "maestro"):
         return redirect("maestro_inicio")
@@ -48,22 +46,6 @@ def _alumno_o_404(request):
 
 
 @login_required
-def alumno_inicio(request):
-    alumno = _alumno_o_404(request)
-    avisos = Aviso.objects.filter(visible=True).filter(Q(grupo__isnull=True) | Q(grupo=alumno.grupo))
-    from .models import Calificacion
-    visibles = Calificacion.objects.filter(alumno=alumno, periodo__publicado=True).exclude(estado=Calificacion.CAPTURADA)
-    from django.utils import timezone as _tz
-    visibles.filter(vista_en__isnull=True).update(vista_en=_tz.now())  # evidencia de que el alumno la vio
-    return render(request, "core/alumno_inicio.html", {
-        "pendientes": visibles.filter(estado=Calificacion.PUBLICADA).count(),
-        "alumno": alumno,
-        "b": boleta(alumno),
-        "avisos": avisos[:5],
-    })
-
-
-@login_required
 def alumno_boleta_imprimir(request):
     alumno = _alumno_o_404(request)
     return render(request, "core/boleta_imprimir.html", {"boletas": [(alumno, boleta(alumno))]})
@@ -72,22 +54,7 @@ def alumno_boleta_imprimir(request):
 # ---------------------------------------------------------------- Maestros
 
 def _puede_capturar(user):
-    return es_admin(user) or hasattr(user, "maestro")
-
-
-@login_required
-@user_passes_test(_puede_capturar)
-def maestro_inicio(request):
-    ciclo = CicloEscolar.actual()
-    from .models import SolicitudRevision
-    mis = asignaciones_de(request.user)
-    return render(request, "core/maestro_inicio.html", {
-        "revisiones": SolicitudRevision.objects.filter(estado=SolicitudRevision.ABIERTA, calificacion__asignacion__in=mis)
-                      .select_related("calificacion__alumno__usuario", "calificacion__asignacion__materia",
-                                      "calificacion__asignacion__grupo", "calificacion__periodo"),
-        "asignaciones": mis,
-        "periodos": Periodo.objects.filter(ciclo=ciclo) if ciclo else [],
-    })
+    return es_root(user) or hasattr(user, "maestro")
 
 
 @login_required
@@ -126,63 +93,13 @@ def captura(request, asignacion_id, periodo_id):
         "asignacion": asignacion,
         "periodo": periodo,
         "filas": lista_captura(asignacion, periodo),
-        "bloqueado": not periodo.captura_abierta and not es_admin(request.user),
+        "bloqueado": not periodo.captura_abierta and not es_root(request.user),
     })
 
 
 # ---------------------------------------------------------------- Administración
 
-@login_required
-@solo_admin
-def panel(request):
-    ciclo = CicloEscolar.actual()
-    grupos = Grupo.objects.filter(ciclo=ciclo).annotate(n=Count("alumnos")) if ciclo else []
-    periodos = Periodo.objects.filter(ciclo=ciclo) if ciclo else []
-    avance = []
-    alumnos_por_grupo = dict(
-        Alumno.objects.filter(activo=True, grupo__ciclo=ciclo).values_list("grupo").annotate(n=Count("id"))
-    ) if ciclo else {}
-    esperadas = sum(
-        alumnos_por_grupo.get(g, 0)
-        for g in Asignacion.objects.filter(grupo__ciclo=ciclo).values_list("grupo_id", flat=True)
-    ) if ciclo else 0
-    for p in periodos:
-        capturadas = Calificacion.objects.filter(periodo=p).count()
-        prom = Calificacion.objects.filter(periodo=p).aggregate(x=Avg("valor"))["x"]
-        avance.append({
-            "periodo": p,
-            "capturadas": capturadas,
-            "esperadas": esperadas,
-            "pct": round(100 * capturadas / esperadas) if esperadas else 0,
-            "promedio": round(prom, 1) if prom else None,
-        })
-    from django.urls import reverse
-    return render(request, "core/panel.html", {
-        "cifras": [
-            ("Ciclo activo", ciclo or "–", "bi-calendar3"),
-            ("Alumnos activos", Alumno.objects.filter(activo=True).count(), "bi-people"),
-            ("Maestros", Maestro.objects.count(), "bi-person-badge"),
-            ("Grupos", len(grupos), "bi-diagram-3"),
-        ],
-        "herramientas": [
-            (reverse("importar_alumnos"), "Importar alumnos", "Desde un archivo CSV de Excel", "bi-upload"),
-            (reverse("nuevo_maestro"), "Dar de alta maestros", "Crea su usuario y contraseña", "bi-person-plus"),
-            ("/administracion/core/asignacion/", "Asignar materias", "Qué maestro da qué materia a qué grupo", "bi-diagram-2"),
-            (reverse("restablecer"), "Restablecer contraseña", "Alumno o maestro que la olvidó o quedó bloqueado", "bi-key"),
-            ("/administracion/core/aviso/add/", "Publicar aviso", "Lo ven los alumnos al entrar", "bi-megaphone"),
-            ("/administracion/core/diainhabil/", "Días inhábiles", "Para calcular los plazos en días hábiles", "bi-calendar-x"),
-        ],
-        "ciclo": ciclo,
-        "grupos": grupos,
-        "avance": avance,
-        "periodos": periodos,
-        "total_alumnos": Alumno.objects.filter(activo=True).count(),
-        "total_maestros": Maestro.objects.count(),
-    })
-
-
-@login_required
-@solo_admin
+@requiere("imprimir_boletas")
 def boletas_grupo(request, grupo_id):
     grupo = get_object_or_404(Grupo, pk=grupo_id)
     incluir_todo = request.GET.get("todo") == "1"
@@ -192,8 +109,7 @@ def boletas_grupo(request, grupo_id):
     })
 
 
-@login_required
-@solo_admin
+@requiere("imprimir_boletas")
 def exportar_grupo(request, grupo_id):
     grupo = get_object_or_404(Grupo, pk=grupo_id)
     resp = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -212,8 +128,7 @@ def exportar_grupo(request, grupo_id):
 COLUMNAS_ALUMNOS = ["matricula", "nombre", "apellidos", "grado", "grupo", "correo", "curp", "tutor", "telefono_tutor", "contrasena"]
 
 
-@login_required
-@solo_admin
+@requiere("gestionar_alumnos")
 def importar_alumnos(request):
     ciclo = CicloEscolar.actual()
     if request.method == "POST" and request.FILES.get("archivo"):
@@ -291,8 +206,7 @@ def importar_alumnos(request):
     })
 
 
-@login_required
-@solo_admin
+@requiere("gestionar_alumnos")
 def descargar_credenciales(request):
     cred = request.session.pop("credenciales", None)
     if not cred:
@@ -315,8 +229,7 @@ def _contrasena_debil(contrasena):
         return " ".join(e.messages)
 
 
-@login_required
-@solo_admin
+@requiere("gestionar_maestros")
 def nuevo_maestro(request):
     if request.method == "POST":
         usuario = request.POST.get("usuario", "").strip()
@@ -367,8 +280,7 @@ class EntrarView(auth_views.LoginView):
         return super().form_valid(form)
 
 
-@login_required
-@solo_admin
+@requiere("restablecer_contrasenas")
 def restablecer_contrasena(request):
     """Para cuando un alumno o maestro olvida su contraseña o se bloqueó por intentos fallidos."""
     resultado = None
@@ -377,9 +289,9 @@ def restablecer_contrasena(request):
         u = User.objects.filter(username=usuario).first()
         if not u:
             messages.error(request, f"No existe el usuario o matrícula '{usuario}'.")
-        elif u != request.user and (u.is_superuser or (u.is_staff and not request.user.is_superuser)):
-            # solo un superusuario puede restablecer cuentas del personal; nadie la de otro superusuario
-            messages.error(request, "No puedes restablecer la contraseña de otra cuenta de dirección o control escolar.")
+        elif u != request.user and (u.is_superuser or (es_personal(u) and not es_root(request.user))):
+            # control escolar: alumnos y docentes. Cuentas del personal: solo el administrador general.
+            messages.error(request, "No puedes restablecer la contraseña de una cuenta del personal administrativo.")
             registrar_evento(request.user, "restablecer_denegado", f"usuario:{u.username}", {})
         else:
             nueva = secrets.token_urlsafe(9)

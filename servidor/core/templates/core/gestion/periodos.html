@@ -1,0 +1,32 @@
+{% extends "core/base.html" %}
+{% block titulo %}Periodos · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Periodos y publicación" %}
+<h1>Periodos del ciclo {{ ciclo|default:"" }}</h1>
+<p class="text-body-secondary">Orden habitual: <strong>abrir captura</strong> → los docentes capturan → <strong>cerrar captura</strong> → <strong>publicar</strong> (arranca el plazo de enterado y se avisa por correo) → cerrar actas en «Enterados y actas».</p>
+<div class="row g-3">
+{% for p in periodos %}
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3"><h2 class="h5 m-0 me-auto">{{ p.nombre }}</h2>
+      <span class="etiqueta {% if p.captura_abierta %}ok{% else %}cerrada{% endif %}">{% if p.captura_abierta %}Captura abierta{% else %}Captura cerrada{% endif %}</span>
+      <span class="etiqueta {% if not p.publicado %}cerrada{% endif %}">{% if p.publicado %}Publicado{% else %}Sin publicar{% endif %}</span></div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <form method="post">{% csrf_token %}<input type="hidden" name="periodo" value="{{ p.id }}"><button class="btn btn-sm btn-outline-primary" name="accion" value="captura"><i class="bi {% if p.captura_abierta %}bi-lock{% else %}bi-unlock{% endif %} me-1"></i>{% if p.captura_abierta %}Cerrar captura{% else %}Abrir captura{% endif %}</button></form>
+      {% if P.publicar_calificaciones %}
+        {% if not p.publicado %}<form method="post" data-confirmar-titulo="Publicar {{ p.nombre }}" data-confirmar="Los alumnos verán sus calificaciones, recibirán un correo y empezará a correr el plazo de {{ p.dias_enterado }} días hábiles para su enterado.">{% csrf_token %}<input type="hidden" name="periodo" value="{{ p.id }}"><button class="btn btn-sm btn-primary" name="accion" value="publicar"><i class="bi bi-send me-1"></i>Publicar</button></form>
+        {% elif p.sin_publicar %}<form method="post">{% csrf_token %}<input type="hidden" name="periodo" value="{{ p.id }}"><button class="btn btn-sm btn-primary" name="accion" value="publicar"><i class="bi bi-send me-1"></i>Publicar {{ p.sin_publicar }} nuevas</button></form>{% endif %}
+      {% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'seguimiento' p.id %}"><i class="bi bi-clipboard-check me-1"></i>Enterados y actas</a>
+    </div>
+    {% if p.vencidas %}<div class="alert alert-warning small py-2"><i class="bi bi-hourglass-bottom me-1"></i>{{ p.vencidas }} calificaciones vencieron sin enterado. Ábrelas desde «Enterados y actas» para registrar el enterado presencial.</div>{% endif %}
+    <details><summary class="small fw-semibold">Plazos</summary>
+      <form method="post" class="row g-2 mt-1 align-items-end">{% csrf_token %}<input type="hidden" name="periodo" value="{{ p.id }}"><input type="hidden" name="accion" value="plazos">
+        <div class="col-6"><label class="form-label small" for="de{{ p.id }}">Días hábiles del alumno</label><input type="number" min="1" max="30" class="form-control form-control-sm" id="de{{ p.id }}" name="dias_enterado" value="{{ p.dias_enterado }}"></div>
+        <div class="col-6"><label class="form-label small" for="dd{{ p.id }}">Días hábiles del docente</label><input type="number" min="1" max="30" class="form-control form-control-sm" id="dd{{ p.id }}" name="dias_respuesta_docente" value="{{ p.dias_respuesta_docente }}"></div>
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="tacito" value="1" id="t{{ p.id }}" {% if p.permite_enterado_tacito %}checked{% endif %}><label class="form-check-label small" for="t{{ p.id }}">Permitir enterado tácito al vencer (solo si el reglamento lo prevé)</label></div></div>
+        <div class="col-12"><button class="btn btn-sm btn-outline-primary">Guardar plazos</button></div>
+      </form></details>
+  </div></div></div>
+{% empty %}<div class="col-12"><div class="alert alert-warning">No hay ciclo activo con periodos.</div></div>{% endfor %}
+</div>
+{% endblock %}

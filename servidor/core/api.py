@@ -15,13 +15,14 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import Asignacion, CicloEscolar, Periodo, TokenAPI
+from .models import CicloEscolar, Periodo, TokenAPI
+from .roles import es_root
 from .servicios import (
-    ErrorCaptura, acceso_bloqueado, asignaciones_de, es_admin, guardar_calificaciones, limpiar_fallos,
-    lista_captura, registrar_fallo,
+    ErrorCaptura, acceso_bloqueado, asignaciones_de, guardar_calificaciones, limpiar_fallos, lista_captura,
+    registrar_fallo,
 )
 
-VERSION_API = 1
+VERSION_API = 2
 
 
 def _error(msg, status=400):
@@ -76,14 +77,14 @@ def login(request):
         registrar_fallo(request, usuario)
         return _error("Usuario o contraseña incorrectos", 401)
     limpiar_fallos(request, usuario)
-    if not (es_admin(user) or hasattr(user, "maestro")):
-        return _error("Esta cuenta no es de maestro", 403)
+    if not (es_root(user) or hasattr(user, "maestro")):
+        return _error("Esta cuenta no es de docente", 403)
     token, llave = TokenAPI.emitir(user, str(datos.get("equipo", ""))[:80])
     return JsonResponse({
         "ok": True,
         "token": llave,
         "nombre": user.get_full_name() or user.username,
-        "es_admin": es_admin(user),
+        "es_admin": es_root(user),
     })
 
 
@@ -137,7 +138,7 @@ def calificaciones(request, asignacion_id, periodo_id):
             "materia": asignacion.materia.nombre,
             "grupo": str(asignacion.grupo),
             "periodo": periodo.nombre,
-            "captura_abierta": periodo.captura_abierta or es_admin(request.user),
+            "captura_abierta": periodo.captura_abierta or es_root(request.user),
             "alumnos": lista_captura(asignacion, periodo),
         })
 
@@ -152,3 +153,54 @@ def calificaciones(request, asignacion_id, periodo_id):
         return JsonResponse({"ok": True, "guardadas": n, "errores": errores})
 
     return _error("Método no permitido", 405)
+
+
+# ---------------------------------------------------------------- Excel (versión 2 de la API)
+
+@require_GET
+@requiere_token
+def excel_plantilla(request, periodo_id):
+    from django.http import HttpResponse
+    from . import excel
+    periodo = Periodo.objects.filter(pk=periodo_id).first()
+    if not periodo:
+        return _error("Periodo no encontrado", 404)
+    asignaciones = asignaciones_de(request.user).filter(grupo__ciclo=periodo.ciclo)
+    if request.GET.get("asignacion"):
+        asignaciones = asignaciones.filter(pk=request.GET["asignacion"])
+    if not asignaciones:
+        return _error("No tienes materias en ese periodo", 404)
+    resp = HttpResponse(excel.plantilla(request.user, periodo, list(asignaciones)),
+                        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="calificaciones_{periodo.id}.xlsx"'
+    return resp
+
+
+@csrf_exempt
+@require_POST
+@requiere_token
+def excel_importar(request):
+    """{"archivo": base64 del .xlsx, "aplicar": false} -> vista previa;  con "aplicar": true -> guarda."""
+    import base64
+    import binascii
+    from . import excel
+    datos = _json(request)
+    if datos is None or not isinstance(datos.get("archivo"), str):
+        return _error("Falta el archivo")
+    try:
+        contenido = base64.b64decode(datos["archivo"], validate=True)
+    except (binascii.Error, ValueError):
+        return _error("Archivo mal codificado")
+    try:
+        bloques = excel.leer(request.user, contenido)
+    except excel.ErrorExcel as e:
+        return _error(str(e), 422)
+    vista = [{"hoja": b["hoja"], "materia": b["asignacion"].materia.nombre, "grupo": str(b["asignacion"].grupo),
+              "periodo": b["periodo"].nombre, "resumen": b["resumen"], "por_guardar": b["por_guardar"],
+              "captura_cerrada": b["captura_cerrada"],
+              "avisos": [f"{r['matricula']} {r['nombre']}: {r['mensaje']}" for r in b["renglones"]
+                         if r["estado"] in ("error", "bloqueada")]} for b in bloques]
+    if not datos.get("aplicar"):
+        return JsonResponse({"ok": True, "vista_previa": vista})
+    total, errores = excel.aplicar(request.user, excel.para_sesion(bloques))
+    return JsonResponse({"ok": True, "vista_previa": vista, "guardadas": total, "errores": errores})

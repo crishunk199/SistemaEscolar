@@ -25,6 +25,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
+from .roles import puede
 from .models import (
     AcuseCalificacion, Acta, Alumno, BitacoraEvento, Calificacion, CodigoVerificacion, DiaInhabil,
     HistorialCalificacion, SolicitudRevision,
@@ -320,8 +321,8 @@ def responder_revision(sol, usuario, accion, respuesta, nuevo_valor=None):
 
 @transaction.atomic
 def resolver_escalada(sol, usuario, respuesta, nuevo_valor=None):
-    if not usuario.is_staff:
-        raise ErrorFlujo("Solo coordinación o control escolar puede resolver.")
+    if not puede(usuario, "resolver_escaladas"):
+        raise ErrorFlujo("Solo coordinación académica puede resolver revisiones escaladas.")
     sol = SolicitudRevision.objects.select_for_update().get(pk=sol.pk)
     cal = Calificacion.objects.select_for_update().select_related("alumno__usuario").get(pk=sol.calificacion_id)
     if sol.estado != SolicitudRevision.ESCALADA:
@@ -348,7 +349,7 @@ def resolver_escalada(sol, usuario, respuesta, nuevo_valor=None):
 @transaction.atomic
 def registrar_presencial(cal, usuario, nota):
     """Control escolar registra que el alumno firmó en papel (o dio su enterado en persona)."""
-    if not usuario.is_staff:
+    if not puede(usuario, "registrar_presencial"):
         raise ErrorFlujo("Solo control escolar puede registrar un enterado presencial.")
     cal = Calificacion.objects.select_for_update().select_related("alumno", "asignacion__materia",
                                                                  "asignacion__grupo", "periodo").get(pk=cal.pk)
@@ -427,7 +428,7 @@ def estado_acta(asignacion, periodo):
 
 @transaction.atomic
 def cerrar_acta(asignacion, periodo, usuario):
-    if not usuario.is_staff:
+    if not puede(usuario, "cerrar_actas"):
         raise ErrorFlujo("Solo control escolar puede cerrar actas.")
     if Acta.objects.filter(asignacion=asignacion, periodo=periodo).exists():
         raise ErrorFlujo("Esta acta ya está cerrada.")
@@ -460,7 +461,7 @@ def cerrar_acta(asignacion, periodo, usuario):
 @transaction.atomic
 def rectificar(cal, usuario, nuevo_valor, motivo):
     """Cambio a una calificación DEFINITIVA: nueva versión, motivada y registrada. Nunca se borra la anterior."""
-    if not usuario.is_staff:
+    if not puede(usuario, "rectificar"):
         raise ErrorFlujo("Solo control escolar puede autorizar rectificaciones.")
     cal = Calificacion.objects.select_for_update().get(pk=cal.pk)
     if cal.estado != C.DEFINITIVA:

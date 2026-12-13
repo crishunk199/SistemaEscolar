@@ -1,16 +1,16 @@
 {% extends "core/base.html" %}
 {% block contenido %}
-<p><a href="{% url 'panel' %}">← Panel</a></p>
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'panel' %}">Panel</a></li>{% if P.gestionar_periodos %}<li class="breadcrumb-item"><a href="{% url 'gestion_periodos' %}">Periodos</a></li>{% endif %}<li class="breadcrumb-item active">{{ periodo.nombre }}</li></ol></nav>
 <h1>Enterados y actas · {{ periodo.nombre }}</h1>
 <p>{% if periodo.publicado %}<span class="etiqueta">Publicado</span>{% else %}<span class="etiqueta cerrada">Sin publicar</span>{% endif %}
   <span class="sutil">Plazo alumno: {{ periodo.dias_enterado }} días hábiles · Docente: {{ periodo.dias_respuesta_docente }} · Enterado tácito: {{ periodo.permite_enterado_tacito|yesno:"permitido,no permitido" }}</span>
-  · <a href="/administracion/core/periodo/{{ periodo.id }}/change/">cambiar</a></p>
+  {% if P.gestionar_periodos %}· <a href="{% url 'gestion_periodos' %}">cambiar</a>{% endif %}</p>
 
 {% if not bitacora.0 %}<ul class="mensajes"><li class="error"><strong>¡Alerta!</strong> La bitácora fue alterada (evento {{ bitacora.2 }}). Revisa la base de datos y tus respaldos.</li></ul>{% endif %}
 
-{% if capturadas_sin_publicar %}
+{% if capturadas_sin_publicar and P.publicar_calificaciones %}
 <div class="tarjeta aviso"><strong>{{ capturadas_sin_publicar }}</strong> calificaciones capturadas aún no son visibles para los alumnos.
-  <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="publicar_nuevas" value="1"><button style="margin-left:.6rem">Publicarlas y avisar</button></form></div>
+  <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="publicar_nuevas" value="1"><button class="btn btn-sm btn-primary ms-2">Publicarlas y avisar</button></form></div>
 {% endif %}
 
 <div class="d-flex flex-wrap align-items-center gap-2 mt-4 mb-2">
@@ -27,14 +27,15 @@
   <td class="num">{{ f.c.PUBLICADA|default:0 }}</td><td class="num">{{ f.c.ENTERADO|default:0 }}</td><td class="num">{{ f.c.ENTERADO_TACITO|default:0 }}</td>
   <td class="num">{{ f.c.EN_REVISION|default:0 }}</td><td class="num">{{ f.c.ESCALADA|default:0 }}</td>
   <td>{% if f.acta %}<a class="etiqueta ok" href="{% url 'ver_acta' f.acta.folio %}"><i class="bi bi-patch-check me-1"></i>Cerrada · ver acta</a>
-      {% elif f.lista %}<form method="post" action="{% url 'cerrar_acta' f.asig.id periodo.id %}" data-confirmar-titulo="Cerrar acta de {{ f.asig.materia }} {{ f.asig.grupo }}" data-confirmar="Las calificaciones quedarán DEFINITIVAS. Después solo se podrán cambiar con una rectificación autorizada.">{% csrf_token %}<button class="btn btn-sm btn-acento"><i class="bi bi-lock me-1"></i>Cerrar acta</button></form>
+      {% elif f.lista and P.cerrar_actas %}<form method="post" action="{% url 'cerrar_acta' f.asig.id periodo.id %}" data-confirmar-titulo="Cerrar acta de {{ f.asig.materia }} {{ f.asig.grupo }}" data-confirmar="Las calificaciones quedarán DEFINITIVAS. Después solo se podrán cambiar con una rectificación autorizada.">{% csrf_token %}<button class="btn btn-sm btn-acento"><i class="bi bi-lock me-1"></i>Cerrar acta</button></form>
+      {% elif f.lista %}<span class="etiqueta ok">Lista para cerrar</span>
       {% else %}<span class="etiqueta pendiente">{{ f.pendientes }} pendiente{{ f.pendientes|pluralize }}</span>{% endif %}</td></tr>
 {% endfor %}</tbody></table></div>
 </div>
 
 {% if escaladas %}<h2>Inconformidades escaladas (resuelve coordinación)</h2>
 <div class="tabla-scroll"><table><thead><tr><th>Alumno</th><th>Materia</th><th>Calificación</th><th>Desde</th><th></th></tr></thead><tbody>
-{% for s in escaladas %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }}</td><td>{{ s.calificacion.valor }}</td><td>{{ s.creada|date:"d/m/Y" }}</td><td><a class="btn btn-sm btn-primary" href="{% url 'resolver_escalada' s.id %}">Resolver</a></td></tr>{% endfor %}
+{% for s in escaladas %}<tr><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }}</td><td>{{ s.calificacion.valor }}</td><td>{{ s.creada|date:"d/m/Y" }}</td><td>{% if P.resolver_escaladas %}<a class="btn btn-sm btn-primary" href="{% url 'resolver_escalada' s.id %}">Resolver</a>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
 
 {% if revisiones_vencidas %}<h2>Revisiones sin respuesta del docente (plazo vencido)</h2>

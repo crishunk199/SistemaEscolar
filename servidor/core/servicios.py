@@ -82,13 +82,16 @@ def limpiar_fallos(request, usuario):
 
 
 def es_admin(user):
-    return user.is_authenticated and user.is_staff
+    """Personal administrativo con algún rol (o el administrador general)."""
+    from .roles import es_personal
+    return es_personal(user)
 
 
 def asignaciones_de(user):
-    """Asignaciones que el usuario puede capturar (las suyas, o todas si es admin)."""
+    """Asignaciones que el usuario puede capturar: las suyas. El administrador general, todas (emergencias)."""
+    from .roles import es_root
     qs = Asignacion.objects.select_related("materia", "grupo", "grupo__ciclo", "maestro__usuario")
-    if es_admin(user):
+    if es_root(user):
         return qs.filter(grupo__ciclo__activo=True)
     if hasattr(user, "maestro"):
         return qs.filter(maestro=user.maestro, grupo__ciclo__activo=True)
@@ -137,7 +140,8 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
         raise ErrorCaptura("No tienes permiso para capturar en esta materia y grupo")
     if periodo.ciclo_id != asignacion.grupo.ciclo_id:
         raise ErrorCaptura("El periodo no corresponde al ciclo del grupo")
-    if not periodo.captura_abierta and not es_admin(user):
+    from .roles import es_root
+    if not periodo.captura_abierta and not es_root(user):
         raise ErrorCaptura(f"La captura del {periodo.nombre} está cerrada")
 
     bloqueadas = dict(

@@ -21,7 +21,7 @@ class PruebasSistema(TestCase):
     def test_maestro_captura_y_valida_rango(self):
         t = self.token()
         asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez").first()
-        per = Periodo.objects.get(orden=2)
+        per = Periodo.objects.get(ciclo__activo=True, orden=2)
         alumno = asig.grupo.alumnos.first()
         r = self.client.post(f"/api/calificaciones/{asig.id}/{per.id}",
                              json.dumps({"calificaciones": [{"alumno_id": alumno.id, "valor": "8.5"},
@@ -38,7 +38,7 @@ class PruebasSistema(TestCase):
 
     def test_periodo_cerrado(self):
         t = self.token()
-        per = Periodo.objects.get(orden=1)
+        per = Periodo.objects.get(ciclo__activo=True, orden=1)
         per.captura_abierta = False
         per.save()
         asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez").first()
@@ -156,7 +156,7 @@ class PruebasEnterado(TestCase):
         return c
 
     def cal_de(self, mat="26001", materia="Español"):
-        return Calificacion.objects.get(alumno__matricula=mat, asignacion__materia__nombre=materia, periodo__orden=1)
+        return Calificacion.objects.get(alumno__matricula=mat, asignacion__materia__nombre=materia, periodo__orden=1, periodo__ciclo__activo=True)
 
     def responder(self, c, cal, tipo, motivo="", contrasena="alumno123"):
         mail.outbox = []
@@ -355,8 +355,11 @@ class PruebasSeguridad(TestCase):
 
     # --- 2. toma de cuentas del personal ---
     def test_personal_no_restablece_a_otro_personal(self):
-        User.objects.create_user("coord", password="Coordinacion#2026", is_staff=True)
-        otra = User.objects.create_user("secre", password="Secretaria#2026", is_staff=True)
+        from .models import RolPersonal
+        coord = User.objects.create_user("coord", password="Coordinacion#2026")
+        RolPersonal.objects.create(usuario=coord, rol="control_escolar")
+        otra = User.objects.create_user("secre", password="Secretaria#2026")
+        RolPersonal.objects.create(usuario=otra, rol="direccion")
         c = Client(); c.login(username="coord", password="Coordinacion#2026")
         r = c.post("/panel/restablecer/", {"usuario": "secre"})
         self.assertIsNone(r.context["resultado"])
@@ -457,3 +460,217 @@ class PruebasSeguridad(TestCase):
     # --- 4. DEBUG apagado por defecto ---
     def test_debug_apagado_fuera_de_runserver(self):
         self.assertFalse(settings.DEBUG)
+
+
+# ====================================================================== roles, Excel, citas, trámites, historial
+import io as _io  # noqa: E402
+from datetime import timedelta as _td  # noqa: E402
+
+from .models import Alumno, Cita, HorarioAtencion, Maestro, RolPersonal, Tramite  # noqa: E402
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PruebasRolesYModulos(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+
+    def entrar(self, u, p=None):
+        c = Client()
+        claves = {"admin": "admin123", "mtra.lopez": "maestro123", "mtro.reyes": "maestro123"}
+        self.assertTrue(c.login(username=u, password=p or claves.get(u, "alumno123" if u.isdigit() else "personal123")))
+        return c
+
+    # ---------------- roles
+    def test_cada_rol_ve_solo_lo_suyo(self):
+        casos = {
+            "control": (["/panel/alumnos/", "/panel/tramites/", "/panel/periodos/", "/panel/restablecer/"],
+                        ["/panel/asignaciones/", "/panel/personal/", "/panel/bitacora/", "/panel/revisiones/"]),
+            "coordinacion": (["/panel/asignaciones/", "/panel/revisiones/", "/panel/maestros/"],
+                             ["/panel/alumnos/", "/panel/tramites/", "/panel/personal/", "/panel/restablecer/"]),
+            "direccion": (["/panel/", "/panel/bitacora/", "/panel/avisos/"],
+                          ["/panel/alumnos/", "/panel/asignaciones/", "/panel/personal/", "/panel/tramites/"]),
+        }
+        for usuario, (si, no) in casos.items():
+            c = self.entrar(usuario)
+            for url in si:
+                self.assertEqual(c.get(url).status_code, 200, f"{usuario} {url}")
+            for url in no:
+                self.assertEqual(c.get(url).status_code, 403, f"{usuario} {url}")
+
+    def test_panel_tecnico_solo_para_admin_general(self):
+        self.assertEqual(self.entrar("admin").get("/administracion/").status_code, 200)
+        r = self.entrar("control").get("/administracion/core/alumno/")
+        self.assertNotEqual(r.status_code, 200)
+
+    def test_admin_general_asigna_roles(self):
+        c = self.entrar("admin")
+        c.post("/panel/personal/", {"accion": "crear", "usuario": "secretaria", "nombre": "Luz",
+                                    "roles": ["control_escolar", "direccion"]})
+        u = User.objects.get(username="secretaria")
+        self.assertEqual(set(u.roles_personal.values_list("rol", flat=True)), {"control_escolar", "direccion"})
+        c.post("/panel/personal/", {"accion": "roles", "usuario_id": u.id, "roles": ["direccion"]})
+        self.assertEqual(list(u.roles_personal.values_list("rol", flat=True)), ["direccion"])
+        # un docente también puede ser coordinador
+        c.post("/panel/personal/", {"accion": "agregar_existente", "usuario": "mtro.reyes", "rol": "coordinacion"})
+        self.assertTrue(RolPersonal.objects.filter(usuario__username="mtro.reyes", rol="coordinacion").exists())
+        # una cuenta de alumno no
+        c.post("/panel/personal/", {"accion": "agregar_existente", "usuario": "26001", "rol": "direccion"})
+        self.assertFalse(RolPersonal.objects.filter(usuario__username="26001").exists())
+
+    def test_control_escolar_no_resuelve_escaladas_ni_coordinacion_cierra_actas(self):
+        from . import flujo
+        cal = Calificacion.objects.filter(estado="PUBLICADA").first()
+        with self.assertRaises(flujo.ErrorFlujo):
+            flujo.cerrar_acta(cal.asignacion, cal.periodo, User.objects.get(username="coordinacion"))
+        with self.assertRaises(flujo.ErrorFlujo):
+            flujo.registrar_presencial(cal, User.objects.get(username="coordinacion"), "firmó en papel")
+
+    def test_control_no_restablece_al_personal_pero_si_a_docentes(self):
+        c = self.entrar("control")
+        r = c.post("/panel/restablecer/", {"usuario": "direccion"})
+        self.assertIsNone(r.context["resultado"])
+        r = c.post("/panel/restablecer/", {"usuario": "mtra.lopez"})
+        self.assertIsNotNone(r.context["resultado"])
+
+    # ---------------- Excel
+    def _plantilla_llena(self, c, periodo, valores, asignacion=None):
+        import openpyxl
+        url = f"/maestro/excel/plantilla/{periodo.id}/" + (f"?asignacion={asignacion.id}" if asignacion else "")
+        r = c.get(url)
+        self.assertEqual(r.status_code, 200)
+        wb = openpyxl.load_workbook(_io.BytesIO(r.content))
+        ws = wb.worksheets[1]
+        for fila, v in valores.items():
+            ws.cell(row=fila, column=4, value=v)
+        b = _io.BytesIO()
+        wb.save(b)
+        b.name = "calif.xlsx"
+        b.seek(0)
+        return b, ws.title
+
+    def test_excel_vista_previa_y_guardado(self):
+        c = self.entrar("mtra.lopez")
+        p2 = Periodo.objects.get(ciclo__activo=True, orden=2)
+        archivo, hoja = self._plantilla_llena(c, p2, {5: 8, 6: 9.5, 7: 15})
+        r = c.post("/maestro/excel/", {"archivo": archivo})
+        bloque = [b for b in r.context["bloques"] if b["hoja"] == hoja][0]
+        self.assertEqual(bloque["resumen"]["nuevo"], 2)
+        self.assertEqual(bloque["resumen"]["error"], 1)
+        self.assertEqual(Calificacion.objects.filter(periodo=p2).count(), 0)  # la vista previa no guarda
+        c.post("/maestro/excel/", {"accion": "aplicar"})
+        self.assertEqual(Calificacion.objects.filter(periodo=p2).count(), 2)
+
+    def test_excel_celda_vacia_no_borra_y_publicada_no_cambia(self):
+        c = self.entrar("mtra.lopez")
+        p1 = Periodo.objects.get(ciclo__activo=True, orden=1)
+        antes = Calificacion.objects.filter(periodo=p1).count()
+        archivo, hoja = self._plantilla_llena(c, p1, {5: None, 6: 10})
+        r = c.post("/maestro/excel/", {"archivo": archivo})
+        bloque = [b for b in r.context["bloques"] if b["hoja"] == hoja][0]
+        self.assertEqual(bloque["por_guardar"], 0)
+        self.assertGreaterEqual(bloque["resumen"]["bloqueada"] + bloque["resumen"]["igual"], 1)
+        c.post("/maestro/excel/", {"accion": "aplicar"})
+        self.assertEqual(Calificacion.objects.filter(periodo=p1).count(), antes)
+
+    def test_excel_de_otro_docente_se_rechaza(self):
+        p2 = Periodo.objects.get(ciclo__activo=True, orden=2)
+        archivo, _ = self._plantilla_llena(self.entrar("mtra.lopez"), p2, {5: 8})
+        r = self.entrar("mtro.reyes").post("/maestro/excel/", {"archivo": archivo})
+        self.assertIsNone(r.context["bloques"])
+        self.assertEqual(Calificacion.objects.filter(periodo=p2).count(), 0)
+
+    def test_excel_hoja_propia_con_matricula(self):
+        import openpyxl
+        c = self.entrar("mtra.lopez")
+        p2 = Periodo.objects.get(ciclo__activo=True, orden=2)
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez", grupo__ciclo__activo=True).first()
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(["Matrícula", "Nombre", "Calificación", "Faltas"])
+        al = asig.grupo.alumnos.first()
+        ws.append([al.matricula, "x", 7.5, 1])
+        b = _io.BytesIO()
+        wb.save(b)
+        b.name = "mia.xlsx"
+        b.seek(0)
+        c.post("/maestro/excel/", {"archivo": b, "asignacion": asig.id, "periodo": p2.id})
+        c.post("/maestro/excel/", {"accion": "aplicar"})
+        self.assertEqual(str(Calificacion.objects.get(alumno=al, asignacion=asig, periodo=p2).valor), "7.5")
+
+    # ---------------- citas
+    def test_alumno_agenda_y_docente_confirma(self):
+        from .citas import espacios_libres
+        maestra = Maestro.objects.get(usuario__username="mtra.lopez")
+        c = self.entrar("26005")
+        espacio = espacios_libres(maestra)[0]["espacios"][0]
+        inicio = timezone.localtime(espacio["inicio"]).strftime("%Y-%m-%dT%H:%M")
+        with self.captureOnCommitCallbacks(execute=True):  # dispara el correo al docente
+            c.post(f"/alumno/citas/agendar/{maestra.id}/", {"inicio": inicio, "motivo": "Revisar mi examen parcial",
+                                                             "tipo": "ACLARACION"})
+        cita = Cita.objects.get(alumno__matricula="26005")
+        self.assertEqual(cita.estado, Cita.SOLICITADA)
+        self.assertTrue(any("cita" in m.subject.lower() for m in mail.outbox))
+        # el mismo horario ya no se ofrece ni se puede tomar
+        otro = self.entrar("26006")
+        otro.post(f"/alumno/citas/agendar/{maestra.id}/", {"inicio": inicio, "motivo": "Yo también quiero esa hora"})
+        self.assertFalse(Cita.objects.filter(alumno__matricula="26006").exists())
+        # la docente confirma
+        d = self.entrar("mtra.lopez")
+        d.post("/maestro/aclaraciones/", {"cita": cita.id, "accion": "confirmar"})
+        cita.refresh_from_db()
+        self.assertEqual(cita.estado, Cita.CONFIRMADA)
+        # otro docente no puede tocarla
+        r = self.entrar("mtro.reyes").post("/maestro/aclaraciones/", {"cita": cita.id, "accion": "cancelar"})
+        self.assertEqual(r.status_code, 404)
+
+    def test_no_se_agenda_fuera_del_horario(self):
+        maestra = Maestro.objects.get(usuario__username="mtra.lopez")
+        c = self.entrar("26005")
+        madrugada = (timezone.localtime() + _td(days=2)).replace(hour=3, minute=0).strftime("%Y-%m-%dT%H:%M")
+        c.post(f"/alumno/citas/agendar/{maestra.id}/", {"inicio": madrugada, "motivo": "A las 3 de la mañana"})
+        self.assertFalse(Cita.objects.filter(alumno__matricula="26005").exists())
+
+    def test_docente_cita_desde_una_revision_y_horario(self):
+        d = self.entrar("mtra.lopez")
+        d.post("/maestro/horario/", {"dia": 0, "inicio": "08:00", "fin": "09:00", "minutos": 30, "lugar": "Sala 1"})
+        self.assertTrue(HorarioAtencion.objects.filter(maestro__usuario__username="mtra.lopez", dia=0).exists())
+        d.post("/maestro/horario/", {"dia": 0, "inicio": "08:30", "fin": "09:30", "minutos": 30})  # se empalma
+        self.assertEqual(HorarioAtencion.objects.filter(maestro__usuario__username="mtra.lopez", dia=0).count(), 1)
+        al = Alumno.objects.filter(grupo__asignaciones__maestro__usuario__username="mtra.lopez").first()
+        cuando = (timezone.localtime() + _td(days=3)).replace(hour=10, minute=0).strftime("%Y-%m-%dT%H:%M")
+        d.post("/maestro/aclaraciones/citar/", {"alumno": al.id, "inicio": cuando, "motivo": "Platiquemos de tu avance",
+                                                "tipo": "ASESORIA", "minutos": 20})
+        cita = Cita.objects.get(alumno=al, citada_por_docente=True)
+        self.assertEqual(cita.estado, Cita.CONFIRMADA)
+
+    # ---------------- trámites
+    def test_tramite_completo(self):
+        c = self.entrar("26003")
+        c.post("/alumno/tramites/", {"tipo": "CONSTANCIA_ESTUDIOS", "detalle": "Para el IMSS"})
+        c.post("/alumno/tramites/", {"tipo": "CONSTANCIA_ESTUDIOS"})  # repetido: no se duplica
+        t = Tramite.objects.get(alumno__matricula="26003")
+        ctrl = self.entrar("control")
+        ctrl.post("/panel/tramites/", {"tramite": t.id, "estado": "LISTO", "respuesta": "Pasa a ventanilla 2"})
+        t.refresh_from_db()
+        self.assertEqual(t.estado, "LISTO")
+        self.assertEqual(ctrl.get(f"/panel/tramites/{t.id}/documento/").status_code, 200)
+        self.assertContains(c.get("/alumno/"), "Pasa por tu constancia")
+        self.assertEqual(self.entrar("coordinacion").get("/panel/tramites/").status_code, 403)
+
+    # ---------------- historial
+    def test_historial_incluye_ciclo_anterior(self):
+        r = self.entrar("26015").get("/alumno/historial/")  # alumno de 2°: cursó 1° en 2025-2026
+        self.assertContains(r, "2025-2026")
+        self.assertContains(r, "Acreditada")
+        r = self.entrar("26001").get("/alumno/historial/")  # alumno de 1°: solo el ciclo actual
+        self.assertNotContains(r, "2025-2026")
+
+    def test_alumno_no_ve_tramites_ni_citas_ajenas(self):
+        Tramite.objects.create(alumno=Alumno.objects.get(matricula="26004"), tipo="KARDEX", detalle="secreto de 26004")
+        self.assertNotContains(self.entrar("26003").get("/alumno/tramites/"), "secreto de 26004")

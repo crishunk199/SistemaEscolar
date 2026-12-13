@@ -5,7 +5,14 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
-from core.models import Alumno, Asignacion, Calificacion, CicloEscolar, Grupo, Maestro, Materia, Periodo
+from datetime import time, timedelta
+
+from django.utils import timezone
+
+from core.models import (
+    Alumno, Asignacion, Calificacion, Cita, CicloEscolar, Grupo, HorarioAtencion, Maestro, Materia, Periodo,
+    RolPersonal, Tramite,
+)
 
 User = get_user_model()
 
@@ -26,6 +33,7 @@ class Command(BaseCommand):
             raise CommandError("Este comando crea usuarios con contraseñas conocidas (admin/admin123). "
                                "No lo uses en el servidor real. Si de verdad quieres, agrega --forzar.")
         random.seed(7)
+        CicloEscolar.objects.get_or_create(nombre="2025-2026", defaults={"activo": False})
         ciclo, _ = CicloEscolar.objects.get_or_create(nombre="2026-2027", defaults={"activo": True})
         ciclo.activo = True
         ciclo.save()
@@ -35,7 +43,14 @@ class Command(BaseCommand):
             periodos.append(p)
 
         if not User.objects.filter(username="admin").exists():
-            User.objects.create_superuser("admin", password="admin123", first_name="Dirección")
+            User.objects.create_superuser("admin", password="admin123", first_name="Administrador", last_name="General")
+        # personal administrativo, un rol cada quien (la contraseña de ejemplo es personal123)
+        for u, nom, ap, rol in [("direccion", "Martha", "Bautista Hernández", "direccion"),
+                                ("control", "Julio", "Cruz Santiago", "control_escolar"),
+                                ("coordinacion", "Elena", "Ramírez Reyes", "coordinacion")]:
+            user = User.objects.filter(username=u).first() or User.objects.create_user(
+                u, password="personal123", first_name=nom, last_name=ap, email=f"{u}@escuela.demo")
+            RolPersonal.objects.get_or_create(usuario=user, rol=rol)
 
         maestros = []
         for u, nom, ap in [("mtra.lopez", "Rosa", "López Cruz"), ("mtro.reyes", "Pedro", "Reyes Santiago")]:
@@ -69,8 +84,45 @@ class Command(BaseCommand):
         periodos[0].publicado = True
         periodos[0].save()
 
+        # ciclo anterior: los de 2° cursaron 1° el año pasado (así el historial académico tiene contenido)
+        anterior = CicloEscolar.objects.get(nombre="2025-2026")
+        if not anterior.periodos.exists():
+            viejos = [Periodo.objects.create(ciclo=anterior, orden=i, nombre=n, captura_abierta=False)
+                      for i, n in enumerate(["1er trimestre", "2do trimestre", "3er trimestre"], start=1)]
+            grupo_ant, _ = Grupo.objects.get_or_create(ciclo=anterior, grado=1, letra="A")
+            asigs_ant = [Asignacion.objects.get_or_create(materia=m, grupo=grupo_ant,
+                                                          defaults={"maestro": maestros[i % 2]})[0]
+                         for i, m in enumerate(materias)]
+            for al in Alumno.objects.filter(grupo__ciclo=ciclo, grupo__grado=2):
+                for asig in asigs_ant:
+                    for p in viejos:
+                        Calificacion.objects.create(
+                            alumno=al, asignacion=asig, periodo=p, estado=Calificacion.DEFINITIVA,
+                            valor=Decimal(random.choice(["6", "7", "7.5", "8", "8.5", "9", "9.5", "10"])),
+                            faltas=random.randint(0, 2), publicada_en=timezone.now() - timedelta(days=200))
+            Periodo.objects.filter(ciclo=anterior).update(publicado=True)  # sin volver a avisar a nadie
+
+        # horario de atención de los docentes y ejemplos de cita y trámite
+        for i, m in enumerate(maestros):
+            if not m.horarios.exists():
+                HorarioAtencion.objects.create(maestro=m, dia=1 + i, inicio=time(12, 0), fin=time(13, 40), minutos=20,
+                                               lugar=f"Cubículo {3 + i}, edificio B")
+                HorarioAtencion.objects.create(maestro=m, dia=3, inicio=time(16, 0), fin=time(17, 0), minutos=20,
+                                               lugar=f"Cubículo {3 + i}, edificio B")
+        al = Alumno.objects.filter(matricula="26002").first()
+        if al and not al.tramites.exists():
+            Tramite.objects.create(alumno=al, tipo="CONSTANCIA_ESTUDIOS", detalle="Para la beca Benito Juárez")
+        if al and not al.citas.exists():
+            from core.citas import espacios_libres
+            dias = espacios_libres(maestros[0])
+            if dias:
+                e = dias[0]["espacios"][0]
+                Cita.objects.create(maestro=maestros[0], alumno=al, inicio=e["inicio"], fin=e["fin"], lugar=e["lugar"],
+                                    motivo="Quiero revisar cómo se calificó mi proyecto de Español.")
+
         self.stdout.write(self.style.SUCCESS(
             "Listo. Usuarios de prueba:\n"
-            "  Dirección: admin / admin123\n"
+            "  Administrador general: admin / admin123\n"
+            "  Dirección: direccion · Control escolar: control · Coordinación: coordinacion  (personal123)\n"
             "  Maestros:  mtra.lopez / maestro123   ·   mtro.reyes / maestro123\n"
             "  Alumnos:   26001 … 26020 / alumno123"))

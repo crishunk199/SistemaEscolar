@@ -1,0 +1,28 @@
+{% extends "core/base.html" %}
+{% block titulo %}Trámites · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Trámites" %}
+<h1>Trámites de alumnos</h1>
+<nav class="subnav">
+  <a href="?estado=abiertos" class="{% if estado == 'abiertos' %}active{% endif %}">Por atender <span class="badge text-bg-warning">{{ abiertos }}</span></a>
+  {% for k, n in estados %}<a href="?estado={{ k }}" class="{% if estado == k %}active{% endif %}">{{ n }}</a>{% endfor %}
+  <a href="?estado=todos" class="{% if estado == 'todos' %}active{% endif %}">Todos</a>
+</nav>
+{% for t in tramites %}
+<div class="card shadow-sm mb-2"><div class="card-body">
+  <div class="d-flex flex-wrap gap-2 align-items-start">
+    <div class="me-auto"><div class="fw-semibold">{{ t.get_tipo_display }} <span class="small text-body-secondary fw-normal">· folio {{ t.folio }}</span></div>
+      <div class="small"><a href="{% url 'gestion_ficha_alumno' t.alumno_id %}">{{ t.alumno }}</a> · {{ t.alumno.matricula }} · {{ t.alumno.grupo|default:"" }} · solicitado {{ t.creado|date:"d/m/Y H:i" }}</div>
+      {% if t.detalle %}<div class="small text-body-secondary">«{{ t.detalle }}»</div>{% endif %}</div>
+    <span class="etiqueta {% if t.estado == 'LISTO' or t.estado == 'ENTREGADO' %}ok{% elif t.estado == 'RECHAZADO' %}cerrada{% else %}pendiente{% endif %}">{{ t.get_estado_display }}</span>
+  </div>
+  <form method="post" class="d-flex flex-wrap gap-2 mt-2 align-items-center">{% csrf_token %}<input type="hidden" name="tramite" value="{{ t.id }}">
+    <select class="form-select form-select-sm" style="max-width:190px" name="estado" aria-label="Estado">{% for k, n in estados %}<option value="{{ k }}" {% if t.estado == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <input class="form-control form-control-sm flex-grow-1" style="min-width:200px" name="respuesta" value="{{ t.respuesta }}" maxlength="1000" placeholder="Indicaciones para el alumno (ej. traer 2 fotografías)">
+    <button class="btn btn-sm btn-primary">Guardar</button>
+    {% if t.tipo in imprimibles %}<a class="btn btn-sm btn-outline-primary" href="{% url 'gestion_documento_tramite' t.id %}" target="_blank"><i class="bi bi-printer me-1"></i>Documento</a>{% endif %}
+  </form>
+  {% if t.atendido_por %}<div class="small text-body-secondary mt-1">Atendió: {{ t.atendido_por.get_full_name|default:t.atendido_por.username }} · {{ t.actualizado|date:"d/m/Y H:i" }}</div>{% endif %}
+</div></div>
+{% empty %}<div class="al-dia"><i class="bi bi-check2-all fs-4"></i>No hay trámites en esta bandeja.</div>{% endfor %}
+{% endblock %}

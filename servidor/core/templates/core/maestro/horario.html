@@ -1,0 +1,34 @@
+{% extends "core/base.html" %}
+{% block titulo %}Mi horario de atención · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/maestro/_subnav.html" %}
+<h1>Mi horario de atención</h1>
+<p class="text-body-secondary">En estos bloques tus alumnos pueden agendar citas para aclaraciones o asesoría. El sistema los divide en espacios del tamaño que elijas y salta los días inhábiles.</p>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Agregar bloque</h2>
+      <div class="row g-2">
+        <div class="col-12"><label class="form-label" for="dia">Día</label><select class="form-select" id="dia" name="dia">{% for k, n in dias %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-6"><label class="form-label" for="inicio">De</label><input type="time" class="form-control" id="inicio" name="inicio" value="12:00" required></div>
+        <div class="col-6"><label class="form-label" for="fin">A</label><input type="time" class="form-control" id="fin" name="fin" value="14:00" required></div>
+        <div class="col-6"><label class="form-label" for="minutos">Cada cita (min)</label><select class="form-select" id="minutos" name="minutos"><option>10</option><option>15</option><option selected>20</option><option>30</option><option>45</option><option>60</option></select></div>
+        <div class="col-6"><label class="form-label" for="lugar">Lugar</label><input class="form-control" id="lugar" name="lugar" value="Cubículo de docentes" maxlength="120"></div>
+      </div>
+    </div><div class="card-footer text-end"><button class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Agregar</button></div></form>
+  </div>
+  <div class="col-lg-7">
+    <h2 class="h5 mt-0">Bloques publicados</h2>
+    {% for h in horarios %}
+      <div class="tarea {% if h.activo %}ok{% else %}info{% endif %}">
+        <div class="icono"><i class="bi bi-clock"></i></div>
+        <div class="cuerpo"><div class="titulo">{{ h.get_dia_display }} · {{ h.inicio|time:"H:i" }}–{{ h.fin|time:"H:i" }}</div>
+          <div class="small text-body-secondary">{{ h.lugar }} · citas de {{ h.minutos }} min</div></div>
+        <form method="post" data-confirmar="¿Quitar el bloque del {{ h.get_dia_display|lower }}?">{% csrf_token %}<input type="hidden" name="borrar" value="{{ h.id }}">
+          <button class="btn btn-sm btn-link text-danger" aria-label="Quitar"><i class="bi bi-trash"></i></button></form>
+      </div>
+    {% empty %}<p class="text-body-secondary">Aún no tienes bloques.</p>{% endfor %}
+    {% if espacios %}<p class="small text-body-secondary mt-3">Esta semana hay {% for d in espacios %}{{ d.espacios|length }}{% if not forloop.last %} + {% endif %}{% endfor %} espacios libres para tus alumnos.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

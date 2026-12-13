@@ -6,7 +6,9 @@ from .models import (
 
 admin.site.site_header = "Sistema Escolar – Administración"
 admin.site.site_title = "Sistema Escolar"
-admin.site.index_title = "Control escolar"
+admin.site.index_title = "Configuración técnica (solo administrador general)"
+# El panel técnico de Django es solo para el administrador general; el personal usa el Panel por roles
+admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
 
 
 class PeriodoInline(admin.TabularInline):
@@ -150,3 +152,34 @@ class SolicitudAdmin(admin.ModelAdmin):
 @admin.register(DiaInhabil)
 class DiaInhabilAdmin(admin.ModelAdmin):
     list_display = ["fecha", "motivo"]
+
+
+# ---------------------------------------------------------------- roles, citas y trámites
+from .models import Cita, HorarioAtencion, RolPersonal, Tramite  # noqa: E402
+
+
+@admin.register(RolPersonal)
+class RolPersonalAdmin(admin.ModelAdmin):
+    list_display = ["usuario", "rol", "asignado_por", "creado"]
+    list_filter = ["rol"]
+    autocomplete_fields = ["usuario"]
+
+
+@admin.register(HorarioAtencion)
+class HorarioAdmin(admin.ModelAdmin):
+    list_display = ["maestro", "dia", "inicio", "fin", "minutos", "lugar", "activo"]
+    list_filter = ["dia", "activo"]
+
+
+@admin.register(Cita)
+class CitaAdmin(admin.ModelAdmin):
+    list_display = ["inicio", "maestro", "alumno", "tipo", "estado"]
+    list_filter = ["estado", "tipo"]
+    search_fields = ["alumno__matricula", "maestro__usuario__last_name"]
+
+
+@admin.register(Tramite)
+class TramiteAdmin(admin.ModelAdmin):
+    list_display = ["folio", "alumno", "tipo", "estado", "creado"]
+    list_filter = ["estado", "tipo"]
+    search_fields = ["folio", "alumno__matricula"]

@@ -127,6 +127,37 @@ class Cliente:
     def lista(self, asignacion_id, periodo_id):
         return self._pedir("GET", f"/api/calificaciones/{asignacion_id}/{periodo_id}")
 
+    def _pedir_archivo(self, ruta):
+        """GET que devuelve bytes (por ejemplo la plantilla de Excel)."""
+        req = urllib.request.Request(self.url + ruta, method="GET")
+        req.add_header("User-Agent", "SistemaEscolar-Escritorio/1.0")
+        if self.token:
+            req.add_header("Authorization", f"Token {self.token}")
+        try:
+            with urllib.request.urlopen(req, timeout=max(self.tiempo_espera, 60)) as r:  # nosec B310 - esquema validado en __init__
+                return r.read()
+        except urllib.error.HTTPError as e:
+            cuerpo = e.read()
+            if e.code == 404 and b"error" not in cuerpo:
+                raise ErrorServidor("El servidor es de una versión anterior: actualízalo para usar Excel.", 404)
+            try:
+                msg = json.loads(cuerpo.decode("utf-8")).get("error", str(e))
+            except Exception:
+                msg = f"El servidor respondió con error {e.code}"
+            raise ErrorServidor(msg, e.code)
+        except (urllib.error.URLError, socket.timeout, ConnectionError, OSError) as e:
+            raise SinConexion(f"No hay conexión con el servidor ({getattr(e, 'reason', e)})")
+
+    def excel_plantilla(self, periodo_id, asignacion_id=None):
+        extra = f"?asignacion={int(asignacion_id)}" if asignacion_id else ""
+        return self._pedir_archivo(f"/api/excel/plantilla/{int(periodo_id)}{extra}")
+
+    def excel_importar(self, contenido, aplicar=False):
+        """Sube el .xlsx: sin aplicar devuelve la vista previa; con aplicar=True guarda."""
+        import base64
+        return self._pedir("POST", "/api/excel/importar",
+                           {"archivo": base64.b64encode(contenido).decode("ascii"), "aplicar": bool(aplicar)})
+
     def guardar(self, asignacion_id, periodo_id, calificaciones):
         return self._pedir("POST", f"/api/calificaciones/{asignacion_id}/{periodo_id}",
                            {"calificaciones": calificaciones})

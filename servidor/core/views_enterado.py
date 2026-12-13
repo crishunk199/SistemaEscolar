@@ -3,7 +3,7 @@ import io
 from collections import Counter
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,9 +12,8 @@ from django.utils import timezone
 from . import flujo
 from .flujo import ErrorFlujo
 from .models import Acta, Asignacion, Calificacion, Periodo, SolicitudRevision
-from .servicios import asignaciones_de, es_admin
-
-solo_admin = user_passes_test(es_admin)
+from .roles import puede, requiere
+from .servicios import asignaciones_de
 C = Calificacion
 
 
@@ -113,7 +112,7 @@ def revision_responder(request, sol_id):
             flujo.responder_revision(sol, request.user, request.POST.get("accion"),
                                      request.POST.get("respuesta", ""), request.POST.get("nuevo_valor"))
             messages.success(request, "Respuesta enviada al alumno.")
-            return redirect("maestro_inicio")
+            return redirect("maestro_aclaraciones")
         except ErrorFlujo as e:
             messages.error(request, str(e))
     return render(request, "core/revision_responder.html", {"sol": sol, "cal": sol.calificacion})
@@ -121,25 +120,36 @@ def revision_responder(request, sol_id):
 
 # ================================================================== control escolar
 
-@login_required
-@solo_admin
+@requiere("ver_seguimiento")
 def seguimiento(request, periodo_id):
     periodo = get_object_or_404(Periodo, pk=periodo_id)
     if request.method == "POST" and request.POST.get("publicar_nuevas"):
-        if not periodo.publicado:
+        if not puede(request.user, "publicar_calificaciones"):
+            messages.error(request, "Solo control escolar publica calificaciones.")
+        elif not periodo.publicado:
             messages.error(request, "Primero marca el periodo como publicado en Administración → Periodos.")
         else:
             n = flujo.publicar_periodo(periodo, request.user)
             messages.success(request, f"Se publicaron {n} calificaciones nuevas.")
         return redirect("seguimiento", periodo_id=periodo.id)
 
+    # todo en 3 consultas (antes eran 2 por materia)
+    from django.db.models import Count
+    from .models import Alumno
     actas = {a.asignacion_id: a for a in Acta.objects.filter(periodo=periodo)}
+    cuentas = {}
+    for asig_id, estado, n in (Calificacion.objects.filter(periodo=periodo, alumno__activo=True)
+                               .values_list("asignacion", "estado").annotate(n=Count("id"))):
+        cuentas.setdefault(asig_id, Counter())[estado] = n
+    alumnos_grupo = dict(Alumno.objects.filter(activo=True, grupo__ciclo=periodo.ciclo)
+                         .values_list("grupo").annotate(n=Count("id")))
     filas = []
     for asig in Asignacion.objects.filter(grupo__ciclo=periodo.ciclo).select_related("materia", "grupo", "maestro__usuario"):
-        cuenta = Counter(Calificacion.objects.filter(asignacion=asig, periodo=periodo).values_list("estado", flat=True))
-        lista, pendientes = flujo.estado_acta(asig, periodo)
-        filas.append({"asig": asig, "c": cuenta, "acta": actas.get(asig.id), "lista": lista,
-                      "pendientes": len(pendientes)})
+        cuenta = cuentas.get(asig.id, Counter())
+        listas = sum(cuenta.get(e, 0) for e in C.LISTAS_PARA_CIERRE)
+        total = alumnos_grupo.get(asig.grupo_id, 0)
+        filas.append({"asig": asig, "c": cuenta, "acta": actas.get(asig.id), "lista": total > 0 and listas >= total,
+                      "pendientes": max(total - listas, 0)})
     ahora = timezone.now()
     base = Calificacion.objects.filter(periodo=periodo).select_related("alumno__usuario", "asignacion__materia",
                                                                        "asignacion__grupo")
@@ -158,8 +168,7 @@ def seguimiento(request, periodo_id):
     })
 
 
-@login_required
-@solo_admin
+@requiere("ver_seguimiento")
 def calificacion_control(request, cal_id):
     cal = get_object_or_404(Calificacion.objects.select_related(
         "alumno__usuario", "asignacion__materia", "asignacion__grupo", "periodo"), pk=cal_id)
@@ -181,8 +190,7 @@ def calificacion_control(request, cal_id):
     })
 
 
-@login_required
-@solo_admin
+@requiere("resolver_escaladas")
 def resolver_escalada(request, sol_id):
     sol = get_object_or_404(SolicitudRevision.objects.select_related(
         "calificacion__alumno__usuario", "calificacion__asignacion__materia", "calificacion__asignacion__grupo"),
@@ -198,8 +206,7 @@ def resolver_escalada(request, sol_id):
         "sol": sol, "cal": sol.calificacion, "anteriores": sol.calificacion.revisiones.exclude(pk=sol.pk)})
 
 
-@login_required
-@solo_admin
+@requiere("cerrar_actas")
 def cerrar_acta(request, asignacion_id, periodo_id):
     asig = get_object_or_404(Asignacion, pk=asignacion_id)
     periodo = get_object_or_404(Periodo, pk=periodo_id)
@@ -225,7 +232,7 @@ def _qr_svg(texto):
 @login_required
 def ver_acta(request, folio):
     acta = get_object_or_404(Acta.objects.select_related("asignacion__maestro__usuario"), folio=folio)
-    if not (es_admin(request.user) or acta.asignacion.maestro.usuario_id == request.user.id):
+    if not (puede(request.user, "ver_seguimiento") or acta.asignacion.maestro.usuario_id == request.user.id):
         raise Http404
     url = request.build_absolute_uri(reverse("verificar_acta", args=[acta.folio]))
     rectificadas = acta.asignacion.calificaciones.filter(periodo=acta.periodo).filter(

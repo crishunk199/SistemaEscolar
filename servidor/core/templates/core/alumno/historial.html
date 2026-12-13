@@ -1,0 +1,40 @@
+{% extends "core/base.html" %}
+{% block titulo %}Historial académico · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<div class="no-imprimir">{% include "core/alumno/_subnav.html" %}</div>
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1 class="mb-0">Historial académico</h1>
+    <div class="small text-body-secondary">{{ alumno.nombre_completo }} · Matrícula {{ alumno.matricula }}{% if alumno.curp %} · CURP {{ alumno.curp }}{% endif %}</div></div>
+  <button type="button" class="btn btn-outline-primary no-imprimir" id="btn-imprimir"><i class="bi bi-printer me-2"></i>Imprimir</button>
+</div>
+<p class="small text-body-secondary no-imprimir">Consulta informativa de todas tus calificaciones publicadas. Para un kárdex sellado, pídelo en <a href="{% url 'alumno_tramites' %}">Trámites</a>.</p>
+
+{% if k.ciclos %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Promedio general</div><div class="cifra">{{ k.promedio_general|default:"–" }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Ciclos cursados</div><div class="cifra">{{ k.ciclos|length }}</div></div></div>
+</div>
+{% for c in k.ciclos %}
+<section class="mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h2 class="h5 m-0 me-auto">Ciclo {{ c.ciclo }} <span class="fw-normal text-body-secondary small">· {{ c.grupo }}</span></h2>
+    <span class="etiqueta ok">{{ c.acreditadas }} acreditadas</span>
+    {% if c.no_acreditadas %}<span class="etiqueta revision">{{ c.no_acreditadas }} no acreditadas</span>{% endif %}
+    <span class="etiqueta">Promedio {{ c.promedio|default:"–" }}</span>
+  </div>
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Materia</th>{% for p in c.periodos %}<th class="num">{{ p.nombre }}</th>{% endfor %}<th class="num">Promedio</th><th class="num">Faltas</th><th>Situación</th></tr></thead>
+    <tbody>{% for f in c.filas %}
+      <tr><td><div class="fw-semibold">{{ f.materia }}</div><div class="small text-body-secondary">{{ f.docente }}</div></td>
+        {% for cal in f.celdas %}<td class="num">{% if cal %}<span class="{% if cal.valor < 6 %}reprobada{% endif %}">{{ cal.valor }}</span>{% if cal.version > 1 %}<sup title="Calificación modificada (versión {{ cal.version }})">v{{ cal.version }}</sup>{% endif %}{% else %}–{% endif %}</td>{% endfor %}
+        <td class="num fw-bold">{{ f.promedio|default:"–" }}</td><td class="num">{{ f.faltas }}</td>
+        <td><span class="etiqueta {% if f.situacion == 'Acreditada' %}ok{% elif f.situacion == 'No acreditada' %}revision{% else %}pendiente{% endif %}">{{ f.situacion }}</span>{% if f.definitivo %} <i class="bi bi-lock-fill small text-body-secondary" title="Acta cerrada"></i>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+{% else %}
+  <div class="text-center py-5 text-body-secondary"><i class="bi bi-clock-history display-5 d-block mb-3"></i>Aún no hay calificaciones publicadas en tu historial.</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script nonce="{{ CSP_NONCE }}">document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>{% endblock %}

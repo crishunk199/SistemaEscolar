@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}
+{% block titulo %}Agendar cita · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'alumno_citas' %}">Citas</a></li><li class="breadcrumb-item active">{{ maestro }}</li></ol></nav>
+<h1>Cita con {{ maestro }}</h1>
+
+{% if not dias %}
+  <div class="alert alert-warning"><i class="bi bi-calendar-x me-2"></i>{{ maestro }} no tiene horarios libres en los próximos 14 días. Búscalo en clase o pregunta en coordinación.</div>
+{% else %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if cal %}<input type="hidden" name="cal" value="{{ cal.id }}">{% endif %}
+  <h2 class="h5">1. Elige el horario</h2>
+  <div class="dias-citas mb-4">
+    {% for d in dias %}
+    <div class="dia-citas">
+      <div class="titulo-dia">{{ d.fecha|date:"l j \d\e F" }}</div>
+      <div class="espacios">
+        {% for e in d.espacios %}
+        <span class="espacio"><input type="radio" class="btn-check" name="inicio" id="e{{ forloop.parentloop.counter }}_{{ forloop.counter }}" value="{{ e.inicio|date:'Y-m-d\TH:i' }}" required>
+          <label for="e{{ forloop.parentloop.counter }}_{{ forloop.counter }}" title="{{ e.lugar }}">{{ e.inicio|date:"H:i" }}</label></span>
+        {% endfor %}
+      </div>
+      <div class="small text-body-secondary mt-2"><i class="bi bi-geo-alt me-1"></i>{{ d.espacios.0.lugar }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <h2 class="h5">2. Cuéntale el motivo</h2>
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label" for="tipo">Asunto</label>
+      <select class="form-select" name="tipo" id="tipo">{% for k, n in tipos %}<option value="{{ k }}" {% if cal and k == 'ACLARACION' %}selected{% elif not cal and k == 'ASESORIA' %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="col-md-8"><label class="form-label" for="cal">Calificación relacionada <span class="small text-body-secondary">(opcional)</span></label>
+      <select class="form-select" name="cal" id="cal"><option value="">Ninguna</option>
+        {% for c in materias %}<option value="{{ c.id }}" {% if cal.id == c.id %}selected{% endif %}>{{ c.asignacion.materia }} · {{ c.periodo.nombre }} · {{ c.valor }}</option>{% endfor %}</select></div>
+    <div class="col-12"><label class="form-label" for="motivo">Motivo</label>
+      <textarea class="form-control" name="motivo" id="motivo" rows="3" minlength="10" maxlength="2000" required placeholder="Ej. Quiero revisar cómo se calificó mi proyecto final del trimestre"></textarea>
+      <div class="invalid-feedback">Escribe el motivo (al menos una frase).</div></div>
+  </div>
+  <div class="barra-guardar d-flex justify-content-end gap-2 py-3 mt-3">
+    <a class="btn btn-outline-secondary" href="{% url 'alumno_citas' %}">Cancelar</a>
+    <button class="btn btn-primary px-4"><i class="bi bi-calendar-check me-2"></i>Solicitar cita</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from .roles import ROLES
+
 
 class CicloEscolar(models.Model):
     nombre = models.CharField(max_length=20, unique=True, help_text="Ej. 2026-2027")
@@ -371,3 +373,141 @@ class TokenAPI(models.Model):
 
     def __str__(self):
         return f"{self.usuario} – {self.equipo or 'equipo'}"
+
+
+# ====================================================================== roles del personal
+
+class RolPersonal(models.Model):
+    """Rol administrativo de una persona. Se pueden tener varios. El superusuario no necesita ninguno."""
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="roles_personal")
+    rol = models.CharField(max_length=20, choices=ROLES)
+    asignado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+")
+    creado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "rol del personal"
+        verbose_name_plural = "roles del personal"
+        unique_together = [("usuario", "rol")]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.get_rol_display()}"
+
+
+# ====================================================================== horario de atención y citas
+
+class HorarioAtencion(models.Model):
+    """Bloque semanal en el que el docente atiende aclaraciones y asesorías."""
+    DIAS = [(0, "Lunes"), (1, "Martes"), (2, "Miércoles"), (3, "Jueves"), (4, "Viernes"), (5, "Sábado")]
+    maestro = models.ForeignKey(Maestro, on_delete=models.CASCADE, related_name="horarios")
+    dia = models.PositiveSmallIntegerField(choices=DIAS)
+    inicio = models.TimeField()
+    fin = models.TimeField()
+    minutos = models.PositiveSmallIntegerField("duración de cada cita (min)", default=20,
+                                               validators=[MinValueValidator(10), MaxValueValidator(120)])
+    lugar = models.CharField(max_length=120, default="Cubículo de docentes")
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "horario de atención"
+        verbose_name_plural = "horarios de atención"
+        ordering = ["maestro", "dia", "inicio"]
+
+    def __str__(self):
+        return f"{self.get_dia_display()} {self.inicio:%H:%M}-{self.fin:%H:%M} · {self.lugar}"
+
+
+class Cita(models.Model):
+    SOLICITADA, CONFIRMADA, ATENDIDA, NO_ASISTIO, CANCELADA = (
+        "SOLICITADA", "CONFIRMADA", "ATENDIDA", "NO_ASISTIO", "CANCELADA")
+    ESTADOS = [
+        (SOLICITADA, "Solicitada, espera confirmación"),
+        (CONFIRMADA, "Confirmada"),
+        (ATENDIDA, "Atendida"),
+        (NO_ASISTIO, "El alumno no asistió"),
+        (CANCELADA, "Cancelada"),
+    ]
+    ACTIVAS = (SOLICITADA, CONFIRMADA)
+    ACLARACION, ASESORIA, OTRO = "ACLARACION", "ASESORIA", "OTRO"
+    TIPOS = [(ACLARACION, "Aclaración de calificación"), (ASESORIA, "Asesoría académica"), (OTRO, "Otro asunto")]
+
+    maestro = models.ForeignKey(Maestro, on_delete=models.CASCADE, related_name="citas")
+    alumno = models.ForeignKey(Alumno, on_delete=models.CASCADE, related_name="citas")
+    tipo = models.CharField(max_length=12, choices=TIPOS, default=ACLARACION)
+    inicio = models.DateTimeField(db_index=True)
+    fin = models.DateTimeField()
+    lugar = models.CharField(max_length=120)
+    motivo = models.TextField()
+    calificacion = models.ForeignKey(Calificacion, on_delete=models.SET_NULL, null=True, blank=True, related_name="citas")
+    revision = models.ForeignKey(SolicitudRevision, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="citas")
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=SOLICITADA, db_index=True)
+    citada_por_docente = models.BooleanField(default=False)
+    nota = models.TextField("nota del docente", blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["inicio"]
+        constraints = [
+            # dos citas activas no pueden ocupar el mismo horario del mismo docente
+            models.UniqueConstraint(fields=["maestro", "inicio"], condition=models.Q(estado__in=["SOLICITADA", "CONFIRMADA"]),
+                                    name="cita_unica_por_horario"),
+        ]
+
+    def __str__(self):
+        return f"Cita {self.alumno} con {self.maestro} · {self.inicio:%d/%m %H:%M}"
+
+    @property
+    def activa(self):
+        return self.estado in self.ACTIVAS
+
+
+# ====================================================================== trámites escolares
+
+class Tramite(models.Model):
+    TIPOS = [
+        ("CONSTANCIA_ESTUDIOS", "Constancia de estudios"),
+        ("CONSTANCIA_CALIFICACIONES", "Constancia con calificaciones"),
+        ("KARDEX", "Historial académico (kárdex) sellado"),
+        ("CREDENCIAL", "Reposición de credencial"),
+        ("CORRECCION_DATOS", "Corrección de datos personales"),
+        ("BAJA_TEMPORAL", "Baja temporal"),
+        ("OTRO", "Otro trámite"),
+    ]
+    # tipos que el sistema puede imprimir ya llenos
+    IMPRIMIBLES = {"CONSTANCIA_ESTUDIOS", "CONSTANCIA_CALIFICACIONES", "KARDEX"}
+    RECIBIDO, EN_PROCESO, LISTO, ENTREGADO, RECHAZADO = "RECIBIDO", "EN_PROCESO", "LISTO", "ENTREGADO", "RECHAZADO"
+    ESTADOS = [
+        (RECIBIDO, "Recibido"),
+        (EN_PROCESO, "En proceso"),
+        (LISTO, "Listo para recoger"),
+        (ENTREGADO, "Entregado"),
+        (RECHAZADO, "No procede"),
+    ]
+    ABIERTOS = (RECIBIDO, EN_PROCESO, LISTO)
+
+    folio = models.CharField(max_length=20, unique=True, editable=False)
+    alumno = models.ForeignKey(Alumno, on_delete=models.PROTECT, related_name="tramites")
+    tipo = models.CharField(max_length=30, choices=TIPOS)
+    detalle = models.TextField("para qué lo necesita / detalles", blank=True)
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=RECIBIDO, db_index=True)
+    respuesta = models.TextField("indicaciones para el alumno", blank=True)
+    atendido_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+")
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "trámite"
+        verbose_name_plural = "trámites"
+        ordering = ["-creado"]
+
+    def __str__(self):
+        return f"{self.folio} · {self.get_tipo_display()} · {self.alumno}"
+
+    def save(self, *args, **kwargs):
+        if not self.folio:
+            from django.utils import timezone
+            self.folio = f"T{timezone.now():%y}-{secrets.token_hex(3).upper()}"
+        super().save(*args, **kwargs)

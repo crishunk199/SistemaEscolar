@@ -1,0 +1,30 @@
+{% extends "core/base.html" %}
+{% block titulo %}Citar a un alumno · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/maestro/_subnav.html" %}
+<h1>Citar a un alumno</h1>
+{% if sol %}<div class="alert bg-marca-suave border-0"><strong>Revisión de {{ sol.calificacion.alumno }}</strong> · {{ sol.calificacion.asignacion.materia }} {{ sol.calificacion.periodo.nombre }} · calificación {{ sol.calificacion.valor }}<div class="small">«{{ sol.motivo }}»</div></div>{% endif %}
+<form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+  {% if sol %}<input type="hidden" name="revision" value="{{ sol.id }}">{% endif %}
+  <div class="row g-3">
+    {% if not sol %}
+    <div class="col-md-6"><label class="form-label" for="alumno">Alumno</label>
+      <select class="form-select" id="alumno" name="alumno" required><option value="">Elige…</option>
+        {% for a in alumnos %}<option value="{{ a.id }}">{{ a.nombre_completo }} · {{ a.grupo }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="tipo">Asunto</label>
+      <select class="form-select" id="tipo" name="tipo">{% for k, n in tipos %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div class="col-md-4"><label class="form-label" for="inicio">Fecha y hora</label>
+      <input type="datetime-local" class="form-control" id="inicio" name="inicio" required list="espacios-libres"></div>
+    <datalist id="espacios-libres">{% for d in espacios %}{% for e in d.espacios %}<option value="{{ e.inicio|date:'Y-m-d\TH:i' }}">{{ e.inicio|date:"D j M H:i" }}</option>{% endfor %}{% endfor %}</datalist>
+    <div class="col-md-2"><label class="form-label" for="minutos">Minutos</label><input type="number" class="form-control" id="minutos" name="minutos" value="20" min="10" max="120"></div>
+    <div class="col-md-6"><label class="form-label" for="lugar">Lugar</label><input class="form-control" id="lugar" name="lugar" value="{{ lugar }}" maxlength="120"></div>
+    <div class="col-12"><label class="form-label" for="motivo">Mensaje para el alumno</label>
+      <textarea class="form-control" id="motivo" name="motivo" rows="3" minlength="10" required>{% if sol %}Revisemos juntos tu calificación de {{ sol.calificacion.asignacion.materia }}. Trae tus trabajos.{% endif %}</textarea></div>
+  </div>
+  {% if espacios %}<p class="small text-body-secondary mt-3 mb-0">Tus próximos espacios libres: {% for d in espacios|slice:":3" %}{% for e in d.espacios|slice:":3" %}{{ e.inicio|date:"D j H:i" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+</div>
+<div class="card-footer d-flex justify-content-end gap-2"><a class="btn btn-outline-secondary" href="{% url 'maestro_aclaraciones' %}">Cancelar</a>
+  <button class="btn btn-primary"><i class="bi bi-send me-1"></i>Citar y avisar por correo</button></div>
+</form>
+{% endblock %}

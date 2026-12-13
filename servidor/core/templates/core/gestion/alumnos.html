@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+{% block titulo %}Alumnos · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Alumnos" %}
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <h1 class="m-0 me-auto">Alumnos</h1>
+  <a class="btn btn-outline-primary" href="{% url 'importar_alumnos' %}"><i class="bi bi-upload me-1"></i>Importar</a>
+</div>
+<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+  <div class="input-group" style="max-width:380px"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Matrícula, nombre o CURP" aria-label="Buscar" autofocus></div>
+  <select class="form-select" name="grupo" style="max-width:160px" aria-label="Grupo"><option value="">Todos los grupos</option>{% for g in grupos %}<option value="{{ g.id }}" {% if grupo == g.id|stringformat:"s" %}selected{% endif %}>{{ g }} {{ g.turno }}</option>{% endfor %}</select>
+  <div class="form-check align-self-center"><input class="form-check-input" type="checkbox" name="inactivos" value="1" id="inactivos" {% if inactivos %}checked{% endif %}><label class="form-check-label" for="inactivos">Incluir bajas</label></div>
+  <button class="btn btn-primary">Buscar</button>
+</form>
+<p class="small text-body-secondary">{{ total }} alumno{{ total|pluralize }}{% if total > 200 %} (se muestran 200; afina la búsqueda){% endif %}</p>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>Matrícula</th><th>Alumno</th><th>Grupo</th><th>Correo</th><th></th></tr></thead>
+  <tbody>{% for a in alumnos %}<tr class="{% if not a.activo %}opacity-50{% endif %}">
+    <td>{{ a.matricula }}</td><td class="fw-semibold">{{ a.nombre_completo }}{% if not a.activo %} <span class="etiqueta cerrada">baja</span>{% endif %}</td>
+    <td>{{ a.grupo|default:"—" }}</td><td class="small">{{ a.usuario.email|default:"—" }}</td>
+    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'gestion_ficha_alumno' a.id %}">Ficha</a></td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-body-secondary py-4">Sin resultados.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

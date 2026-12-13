@@ -1,0 +1,10 @@
+{% extends "core/base.html" %}
+{% block titulo %}Sin permiso · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<div class="text-center py-5">
+  <i class="bi bi-shield-lock display-4 text-marca d-block mb-3"></i>
+  <h1>Esta sección no corresponde a tu rol</h1>
+  <p class="text-body-secondary">Si necesitas acceso, pídelo al administrador general del sistema.</p>
+  <a class="btn btn-primary" href="{% url 'inicio' %}">Ir a mi inicio</a>
+</div>
+{% endblock %}

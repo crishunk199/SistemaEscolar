@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}
+{% block titulo %}Revisiones y citas · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Revisiones y citas" %}
+<h1>Revisiones de calificación y citas</h1>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Escaladas</div><div class="cifra">{{ escaladas|length }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Docente sin responder (vencidas)</div><div class="cifra {% if vencidas %}text-danger{% endif %}">{{ vencidas|length }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Revisiones en plazo</div><div class="cifra">{{ abiertas }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Citas activas</div><div class="cifra">{{ citas|length }}</div></div></div>
+</div>
+
+<h2 class="h5">Escaladas a coordinación</h2>
+{% for s in escaladas %}
+  <div class="tarea"><div class="icono"><i class="bi bi-arrow-up-right-square"></i></div>
+    <div class="cuerpo"><div class="titulo">{{ s.calificacion.alumno }} · {{ s.calificacion.asignacion.materia }} {{ s.calificacion.asignacion.grupo }}</div>
+      <div class="small text-body-secondary">{{ s.calificacion.periodo.nombre }} · calificación {{ s.calificacion.valor }} · docente {{ s.calificacion.asignacion.maestro }} · desde {{ s.creada|date:"d/m/Y" }}</div>
+      <div class="small">«{{ s.motivo|truncatechars:150 }}»</div></div>
+    {% if puede_resolver %}<a class="btn btn-sm btn-primary" href="{% url 'resolver_escalada' s.id %}">Resolver</a>{% endif %}</div>
+{% empty %}<div class="al-dia mb-2"><i class="bi bi-check2-all fs-4"></i>No hay revisiones escaladas.</div>{% endfor %}
+
+{% if vencidas %}
+<h2 class="h5 mt-4">Docentes que no respondieron a tiempo</h2>
+<div class="tabla-scroll"><table><thead><tr><th>Docente</th><th>Alumno</th><th>Materia</th><th>Vencía</th></tr></thead><tbody>
+{% for s in vencidas %}<tr><td class="fw-semibold">{{ s.calificacion.asignacion.maestro }}</td><td>{{ s.calificacion.alumno }}</td><td>{{ s.calificacion.asignacion.materia }} {{ s.calificacion.asignacion.grupo }}</td><td class="reprobada">{{ s.vence_respuesta|date:"d/m/Y" }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-7">
+    <h2 class="h5" id="citas">Citas próximas</h2>
+    <div class="tabla-scroll"><table><thead><tr><th>Cuándo</th><th>Docente</th><th>Alumno</th><th>Estado</th></tr></thead><tbody>
+    {% for c in citas %}<tr><td>{{ c.inicio|date:"D d/m H:i" }}</td><td>{{ c.maestro }}</td><td>{{ c.alumno }}</td><td><span class="etiqueta {% if c.estado == 'CONFIRMADA' %}ok{% else %}pendiente{% endif %}">{{ c.get_estado_display|truncatewords:2 }}</span></td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center text-body-secondary py-3">Sin citas.</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+  <div class="col-lg-5">
+    <h2 class="h5">Por docente</h2>
+    <div class="tabla-scroll"><table><thead><tr><th>Docente</th><th class="num">Revisiones</th><th class="num">Citas</th><th class="num">Horario</th></tr></thead><tbody>
+    {% for d in por_docente %}<tr><td>{{ d }}</td><td class="num">{{ d.abiertas }}</td><td class="num">{{ d.citas_activas }}</td><td class="num">{% if d.bloques %}<i class="bi bi-check-lg text-success" title="{{ d.bloques }} bloques"></i>{% else %}<span class="etiqueta pendiente">sin horario</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+</div>
+{% endblock %}

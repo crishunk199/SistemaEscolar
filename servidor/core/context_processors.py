@@ -20,3 +20,25 @@ def escuela(request):
         "COLOR_PRIMARIO": _color(settings.COLOR_PRIMARIO, "#4A2418"),
         "COLOR_ACENTO": _color(settings.COLOR_ACENTO, "#9C3E25"),
     }
+
+
+def rol(request):
+    """Permisos del usuario para el menú y avisos con número (pendientes del alumno o del docente)."""
+    u = getattr(request, "user", None)
+    if not u or not u.is_authenticated:
+        return {}
+    from django.utils import timezone
+
+    from .models import Calificacion, Cita, SolicitudRevision
+    from .roles import capacidades_de, es_personal, es_root, nombres_roles
+    datos = {"P": capacidades_de(u), "ES_PERSONAL": es_personal(u), "ES_ROOT": es_root(u),
+             "ROLES_USUARIO": nombres_roles(u)}
+    if hasattr(u, "alumno"):
+        datos["PEND_ALUMNO"] = Calificacion.objects.filter(alumno=u.alumno, estado=Calificacion.PUBLICADA,
+                                                           periodo__publicado=True).count()
+    if hasattr(u, "maestro"):
+        datos["PEND_DOCENTE"] = (
+            SolicitudRevision.objects.filter(estado=SolicitudRevision.ABIERTA,
+                                             calificacion__asignacion__maestro=u.maestro).count()
+            + Cita.objects.filter(maestro=u.maestro, estado=Cita.SOLICITADA, inicio__gte=timezone.now()).count())
+    return datos

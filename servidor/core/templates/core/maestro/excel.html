@@ -1,0 +1,77 @@
+{% extends "core/base.html" %}
+{% block titulo %}Calificaciones desde Excel · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/maestro/_subnav.html" %}
+<h1>Calificaciones desde Excel</h1>
+
+{% if not bloques %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h2 class="h5 mt-0"><span class="badge rounded-pill text-bg-secondary me-2">1</span>Descarga la plantilla</h2>
+      <p class="small text-body-secondary">Trae a todos tus alumnos con su matrícula. Solo se pueden escribir la calificación (5 a 10), las faltas y las observaciones; las ya publicadas aparecen en gris.</p>
+      <form method="get" action="" id="form-plantilla" class="d-flex flex-wrap gap-2 align-items-end">
+        <div><label class="form-label small" for="periodo-plantilla">Periodo</label>
+          <select class="form-select" id="periodo-plantilla">{% for p in periodos %}<option value="{{ p.id }}" {% if periodo.id == p.id %}selected{% endif %}>{{ p.nombre }}{% if not p.captura_abierta %} (cerrado){% endif %}</option>{% endfor %}</select></div>
+        <a class="btn btn-outline-primary" id="btn-plantilla" href="{% if periodo %}{% url 'maestro_excel_plantilla' periodo.id %}{% if asignacion %}?asignacion={{ asignacion.id }}{% endif %}{% endif %}"><i class="bi bi-download me-1"></i>{% if asignacion %}Plantilla de {{ asignacion.materia }} {{ asignacion.grupo }}{% else %}Plantilla de todas mis materias{% endif %}</a>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h2 class="h5 mt-0"><span class="badge rounded-pill text-bg-secondary me-2">2</span>Súbela llena</h2>
+      <p class="small text-body-secondary">Antes de guardar verás una vista previa con lo nuevo, lo que cambia y los errores. Una celda vacía no borra nada.</p>
+      <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+        {% if asignacion %}<input type="hidden" name="asignacion" value="{{ asignacion.id }}">{% endif %}
+        {% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.id }}">{% endif %}
+        <input class="form-control mb-3" type="file" name="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+        <button class="btn btn-primary"><i class="bi bi-eye me-1"></i>Ver vista previa</button>
+      </form>
+      {% if asignacion %}<p class="small text-body-secondary mt-3 mb-0">¿Tienes tu propia hoja? Desde aquí también sirve cualquier Excel con columnas <strong>Matrícula</strong> y <strong>Calificación</strong> (y opcionalmente Faltas y Observaciones).</p>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% else %}
+<div class="alert {% if errores %}alert-warning{% else %}alert-info{% endif %} d-flex flex-wrap gap-2 align-items-center">
+  <i class="bi bi-clipboard-data fs-4"></i>
+  <div class="me-auto"><strong>{{ por_guardar }} calificaciones por guardar</strong>{% if errores %} · {{ errores }} con error (no se guardarán){% endif %}. Revisa y confirma.</div>
+</div>
+{% for b in bloques %}
+<section class="mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h2 class="h5 m-0 me-auto">{{ b.asignacion.materia }} <span class="text-body-secondary fw-normal">· {{ b.asignacion.grupo }} · {{ b.periodo.nombre }}</span></h2>
+    {% if b.resumen.nuevo %}<span class="etiqueta ok">{{ b.resumen.nuevo }} nuevas</span>{% endif %}
+    {% if b.resumen.cambio %}<span class="etiqueta pendiente">{{ b.resumen.cambio }} cambian</span>{% endif %}
+    {% if b.resumen.igual %}<span class="etiqueta cerrada">{{ b.resumen.igual }} sin cambio</span>{% endif %}
+    {% if b.resumen.error or b.resumen.bloqueada %}<span class="etiqueta revision">{{ b.resumen.error|add:b.resumen.bloqueada }} con aviso</span>{% endif %}
+  </div>
+  {% if b.captura_cerrada %}<div class="alert alert-warning small py-2">La captura de este periodo está cerrada: no se guardará nada de esta hoja.</div>{% endif %}
+  <div class="tabla-scroll"><table>
+    <thead><tr><th>Matrícula</th><th>Alumno</th><th class="num">Antes</th><th class="num">Ahora</th><th class="num">Faltas</th><th>Resultado</th></tr></thead>
+    <tbody>{% for r in b.renglones %}{% if r.estado != "igual" %}
+      <tr class="{% if r.estado == 'error' or r.estado == 'bloqueada' %}table-danger{% endif %}"><td>{{ r.matricula }}</td><td>{{ r.nombre|default:"—" }}</td>
+        <td class="num text-body-secondary">{{ r.anterior|default:"–" }}</td><td class="num fw-bold">{{ r.valor }}</td><td class="num">{{ r.faltas }}</td>
+        <td>{% if r.estado == "nuevo" %}<span class="etiqueta ok">Nueva</span>{% elif r.estado == "cambio" %}<span class="etiqueta pendiente">Cambia</span>{% else %}<span class="etiqueta revision">{{ r.mensaje }}</span>{% endif %}</td></tr>
+    {% endif %}{% empty %}<tr><td colspan="6" class="text-center text-body-secondary py-3">Sin renglones con calificación.</td></tr>{% endfor %}
+    {% if b.resumen.igual and b.resumen.igual == b.renglones|length %}<tr><td colspan="6" class="text-center text-body-secondary py-3">Todo igual que en el sistema.</td></tr>{% endif %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+<div class="barra-guardar d-flex flex-wrap justify-content-end gap-2 py-3">
+  <a class="btn btn-outline-secondary" href="{% url 'maestro_excel' %}">Cancelar</a>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="aplicar">
+    <button class="btn btn-primary px-4" {% if not por_guardar %}disabled{% endif %}><i class="bi bi-cloud-arrow-up me-2"></i>Guardar {{ por_guardar }} calificaciones</button></form>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ CSP_NONCE }}">
+(function () {
+  var sel = document.getElementById("periodo-plantilla"), btn = document.getElementById("btn-plantilla");
+  if (!sel || !btn) return;
+  var extra = "{% if asignacion %}?asignacion={{ asignacion.id }}{% endif %}";
+  sel.addEventListener("change", function () { btn.href = "{% url 'maestro_excel' %}plantilla/" + sel.value + "/" + extra; });
+  if (!btn.getAttribute("href")) btn.href = "{% url 'maestro_excel' %}plantilla/" + sel.value + "/" + extra;
+})();
+</script>
+{% endblock %}

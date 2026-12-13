@@ -167,6 +167,10 @@ class Aplicacion(tk.Tk):
         self.cmb_periodo.grid(row=1, column=1, sticky="w", padx=(12, 0))
         ttk.Button(sel, text="Abrir lista", style="Accent.TButton", command=self.cargar_lista).grid(row=1, column=2, padx=(12, 0))
         ttk.Button(sel, text="Actualizar", command=self.cargar_clases).grid(row=1, column=3, padx=(6, 0))
+        excel = ttk.Frame(sel)
+        excel.grid(row=1, column=4, padx=(18, 0))
+        ttk.Button(excel, text="Plantilla Excel", command=self.descargar_plantilla).pack(side="left")
+        ttk.Button(excel, text="Subir Excel…", command=self.subir_excel).pack(side="left", padx=(6, 0))
 
         self.lbl_info = ttk.Label(self, text="", padding=(14, 0), style="Sutil.TLabel")
         self.lbl_info.pack(fill="x")
@@ -463,6 +467,95 @@ class Aplicacion(tk.Tk):
             for f in self.filas:
                 w.writerow([f["matricula"], f["nombre"], f["cal"].get(), f["faltas"].get(), f["obs"].get()])
         self.estado(f"Exportado: {ruta}")
+
+    def descargar_plantilla(self):
+        """Plantilla .xlsx del periodo elegido con una hoja por cada materia y grupo del docente."""
+        if not self.clases or self.cmb_periodo.current() < 0:
+            return
+        per = self.clases["periodos"][self.cmb_periodo.current()]
+        solo = messagebox.askyesnocancel(TITULO, "¿Plantilla de TODAS tus materias en un solo archivo?\n\n"
+                                                 "Sí = todas · No = solo la materia elegida")
+        if solo is None:
+            return
+        asig = None if solo or self.cmb_asig.current() < 0 else self.clases["asignaciones"][self.cmb_asig.current()]
+        nombre = f"calificaciones {per['nombre']}" + (f" {asig['materia']} {asig['grupo']}" if asig else "")
+        ruta = filedialog.asksaveasfilename(defaultextension=".xlsx", initialfile=nombre.replace("°", "") + ".xlsx",
+                                            filetypes=[("Libro de Excel", "*.xlsx")])
+        if not ruta:
+            return
+        try:
+            datos = self.cliente.excel_plantilla(per["id"], asig["id"] if asig else None)
+        except api.SinConexion as e:
+            return messagebox.showerror(TITULO, str(e))
+        except api.ErrorServidor as e:
+            return self._error_servidor(e)
+        with open(ruta, "wb") as fh:
+            fh.write(datos)
+        self.estado(f"Plantilla guardada: {ruta}. Llénala y usa «Subir Excel…».", VERDE)
+
+    def subir_excel(self):
+        if not self.cliente:
+            return
+        ruta = filedialog.askopenfilename(filetypes=[("Libro de Excel", "*.xlsx")])
+        if not ruta:
+            return
+        try:
+            with open(ruta, "rb") as fh:
+                contenido = fh.read(2 * 1024 * 1024 + 1)
+        except OSError as e:
+            return messagebox.showerror(TITULO, f"No se pudo abrir el archivo:\n{e}")
+        if len(contenido) > 2 * 1024 * 1024:
+            return messagebox.showerror(TITULO, "El archivo pesa más de 2 MB.")
+        try:
+            r = self.cliente.excel_importar(contenido)
+        except api.SinConexion as e:
+            return messagebox.showerror(TITULO, str(e))
+        except api.ErrorServidor as e:
+            return self._error_servidor(e) if e.status == 401 else messagebox.showerror(TITULO, str(e))
+        self._vista_previa_excel(contenido, r["vista_previa"])
+
+    def _vista_previa_excel(self, contenido, hojas):
+        v = tk.Toplevel(self)
+        v.title("Vista previa del Excel")
+        v.geometry("640x460")
+        v.transient(self)
+        v.grab_set()
+        total = sum(h["por_guardar"] for h in hojas)
+        ttk.Label(v, text=f"{total} calificaciones por guardar", font=("Segoe UI", 12, "bold"), padding=(14, 12, 14, 4)).pack(anchor="w")
+        texto = tk.Text(v, wrap="word", height=18, relief="flat", bg="#fbf6ec", padx=10, pady=8)
+        texto.pack(fill="both", expand=True, padx=14)
+        for h in hojas:
+            r = h["resumen"]
+            texto.insert("end", f"{h['materia']} · {h['grupo']} · {h['periodo']}\n", "titulo")
+            texto.insert("end", f"   nuevas {r['nuevo']} · cambian {r['cambio']} · sin cambio {r['igual']} · "
+                                f"con aviso {r['error'] + r['bloqueada']}\n")
+            if h["captura_cerrada"]:
+                texto.insert("end", "   La captura de este periodo está cerrada: no se guardará.\n", "aviso")
+            for a in h["avisos"][:20]:
+                texto.insert("end", f"   • {a}\n", "aviso")
+            texto.insert("end", "\n")
+        texto.tag_configure("titulo", font=("Segoe UI", 10, "bold"))
+        texto.tag_configure("aviso", foreground=ROJO)
+        texto.configure(state="disabled")
+        botones = ttk.Frame(v, padding=14)
+        botones.pack(fill="x")
+
+        def aplicar():
+            try:
+                res = self.cliente.excel_importar(contenido, aplicar=True)
+            except (api.SinConexion, api.ErrorServidor) as e:
+                return messagebox.showerror(TITULO, str(e), parent=v)
+            v.destroy()
+            errores = res.get("errores") or []
+            msg = f"Se guardaron {res.get('guardadas', 0)} calificaciones."
+            if errores:
+                msg += "\n\nAvisos:\n" + "\n".join(errores[:15])
+            messagebox.showinfo(TITULO, msg)
+            if self.actual and not self.modificado:
+                self.cargar_lista()
+        ttk.Button(botones, text="Cancelar", command=v.destroy).pack(side="right")
+        ttk.Button(botones, text=f"Guardar {total}", style="Accent.TButton", command=aplicar,
+                   state="normal" if total else "disabled").pack(side="right", padx=6)
 
     def importar_csv(self):
         if not self.actual or str(self.btn_guardar["state"]) == "disabled":

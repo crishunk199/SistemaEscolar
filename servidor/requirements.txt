@@ -3,5 +3,6 @@
 Django>=5.2.17,<5.3 ; python_version < "3.12"   # 5.2 LTS (Python 3.10 y 3.11)
 Django>=6.1.4 ; python_version >= "3.12"
 qrcode>=8.0          # código QR de verificación en las actas (BSD)
+openpyxl>=3.1.5      # plantillas y carga de calificaciones en Excel (MIT)
 waitress>=3.0.2      # servidor para Windows (3.0.0 y 3.0.1 tienen fallas)
 gunicorn>=23.0.0 ; sys_platform != "win32"   # servidor para Linux

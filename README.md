@@ -35,9 +35,12 @@ Abre http://127.0.0.1:8000
 
 | Rol | Usuario | Contraseña |
 |---|---|---|
-| Dirección | `admin` | `admin123` |
-| Maestro | `mtra.lopez` | `maestro123` |
-| Alumno | `26001` | `alumno123` |
+| Administrador general (todo) | `admin` | `admin123` |
+| Dirección | `direccion` | `personal123` |
+| Control escolar | `control` | `personal123` |
+| Coordinación académica | `coordinacion` | `personal123` |
+| Docente | `mtra.lopez` | `maestro123` |
+| Alumno (con historial de un ciclo anterior: `26011`…`26020`) | `26001` | `alumno123` |
 
 Luego, en otra ventana:
 
@@ -101,17 +104,32 @@ siguen siendo Bootstrap Icons.
 
 **Variables de configuración:** `ESCUELA_NOMBRE`, `ESCUELA_HOSTS`, `ESCUELA_SECRET_KEY`, `ESCUELA_DEBUG` (0 en producción), `ESCUELA_HTTPS` (1 si solo se entra por https).
 
-## 4. Uso durante el ciclo escolar
+## 4. Roles y uso durante el ciclo escolar
 
-1. **Administración → Ciclos escolares:** crea el ciclo (ej. 2026-2027), márcalo activo y agrega sus periodos (trimestres).
-2. **Panel → Importar alumnos:** sube tu lista de Excel guardada como *CSV UTF-8* (ver `servidor/ejemplo_alumnos.csv`).
-   Descarga el archivo de contraseñas iniciales para repartirlas.
-3. **Panel → Dar de alta maestros.**
-4. **Administración → Asignaciones:** qué maestro da qué materia a qué grupo.
-5. Los maestros capturan (programa o web). En **Panel** ves el avance por periodo.
-6. **Administración → Periodos:** desmarca *captura abierta* para cerrar la captura y marca *publicado*
-   para que los alumnos vean ese periodo.
-7. **Panel → Boletas:** imprime las boletas del grupo en tamaño carta. Exporta a Excel cuando lo necesites.
+Cada persona entra al mismo sistema y **solo ve las herramientas de su rol** (control de acceso por roles,
+como en openSIS, Gibbon u OpenEduCat). Una cuenta puede tener varios roles; por ejemplo, una docente que también coordina.
+
+| Rol | Qué hace |
+|---|---|
+| **Administrador general** | Todo. Es el único que da de alta al personal y le asigna roles (**Gestión → Personal y roles**), y el único que entra a la configuración técnica (`/administracion/`). |
+| **Dirección** | Consulta el panel, el avance, los enterados y las actas, y la bitácora. Publica avisos. |
+| **Control escolar** | Alumnos (alta, importación, ficha, bajas), periodos (abrir y cerrar captura, publicar), enterados presenciales, cierre de actas, rectificaciones, **trámites** (constancias y kárdex ya llenos, tamaño carta), días inhábiles y contraseñas de alumnos y docentes. |
+| **Coordinación académica** | Docentes, **asignación de materias**, revisiones escaladas, docentes que no respondieron a tiempo y citas de aclaración. |
+| **Docente** | Sus materias: captura en pantalla, **por Excel** o con el programa; **aclaraciones y citas** con su horario de atención. |
+| **Alumno** | Inicio con lo que tiene pendiente, calificaciones, **historial académico** de todos sus ciclos, **trámites** y **citas** con sus docentes. |
+
+Orden del ciclo:
+
+1. **Administrador general → Configuración técnica:** crea el ciclo (ej. 2026-2027), márcalo activo y agrega sus periodos.
+2. **Control escolar → Alumnos → Importar:** sube la lista como *CSV UTF-8* (ver `servidor/ejemplo_alumnos.csv`) y descarga las contraseñas iniciales.
+3. **Coordinación → Docentes** y **Asignación de materias**.
+4. **Docentes:** capturan. Lo más rápido es **Mis materias → Descargar plantilla**: un Excel con una hoja por materia y grupo
+   (con sus alumnos, validación de 5 a 10 y columnas protegidas). Lo llenan, lo suben, revisan la vista previa y guardan.
+   Una celda vacía no borra nada y lo ya publicado no se cambia por Excel. El programa de escritorio tiene los mismos botones.
+5. **Control escolar → Periodos:** cierra la captura y **publica** (arranca el plazo de enterado y se avisa por correo).
+6. Los alumnos dan su enterado o piden revisión. El docente responde en **Aclaraciones**, y puede **citar** al alumno.
+   Los alumnos también pueden **agendar** una cita en el horario de atención que el docente publica en **Mi horario**.
+7. **Control escolar → Enterados y actas:** cierra las actas. Imprime boletas o exporta a Excel desde el Panel.
 
 ## Enterado del alumno y revisión de calificaciones (uso universitario)
 
@@ -215,10 +233,17 @@ Para restaurar: detén el servidor y reemplaza `db.sqlite3` por el respaldo.
 ## Estructura
 ```
 servidor/
-  core/models.py       ciclos, periodos, grupos, materias, maestros, alumnos, calificaciones, avisos
+  core/models.py       ciclos, periodos, grupos, materias, docentes, alumnos, calificaciones, roles,
+                       horarios de atención, citas, trámites
+  core/roles.py        roles del personal y qué puede hacer cada uno (un solo lugar para los permisos)
   core/servicios.py    reglas de captura (rango 5–10, permisos, captura cerrada) y cálculo de promedios
-  core/views.py        portal del alumno, captura web, panel de dirección, importación CSV
-  core/api.py          API que usa el programa de escritorio (token por equipo)
+  core/excel.py        plantilla .xlsx por docente, lectura con vista previa y guardado
+  core/citas.py        espacios libres del horario de atención, agendar, confirmar, reprogramar
+  core/flujo.py        enterado, revisiones, actas con folio y QR, bitácora encadenada
+  core/views_alumno.py portal del alumno: inicio, calificaciones, historial, trámites, citas
+  core/views_maestro.py panel del docente: materias, Excel, aclaraciones, horario
+  core/views_gestion.py panel por rol: personal, alumnos, trámites, periodos, asignaciones, revisiones…
+  core/api.py          API que usa el programa de escritorio (token por equipo; v2 agrega Excel)
 escritorio/
   app_maestros.py      interfaz Tkinter
   cliente_api.py       conexión con el servidor y envíos pendientes sin internet

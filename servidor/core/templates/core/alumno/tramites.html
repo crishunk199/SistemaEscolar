@@ -1,0 +1,51 @@
+{% extends "core/base.html" %}
+{% block titulo %}Trámites · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/alumno/_subnav.html" %}
+<h1>Trámites y solicitudes</h1>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm"><div class="card-body">
+      <h2 class="h5 mt-0"><i class="bi bi-plus-circle me-2"></i>Solicitar un trámite</h2>
+      <form method="post" novalidate>{% csrf_token %}
+        <label class="form-label" for="tipo">¿Qué necesitas?</label>
+        <select class="form-select mb-3" id="tipo" name="tipo" required>
+          <option value="">Elige…</option>
+          {% for clave, nombre in tipos %}<option value="{{ clave }}">{{ nombre }}</option>{% endfor %}
+        </select>
+        <label class="form-label" for="detalle">Para qué lo necesitas o detalles <span class="text-body-secondary small">(opcional)</span></label>
+        <textarea class="form-control mb-3" id="detalle" name="detalle" rows="3" maxlength="1000" placeholder="Ej. Para el trámite de beca Benito Juárez"></textarea>
+        <button class="btn btn-primary w-100"><i class="bi bi-send me-2"></i>Enviar solicitud</button>
+      </form>
+      <p class="small text-body-secondary mt-3 mb-0">Control escolar revisa tu solicitud y te avisa por correo cuando esté lista para recoger. Las revisiones de calificación se piden desde cada calificación.</p>
+    </div></div>
+  </div>
+  <div class="col-lg-7">
+    {% if abiertos %}
+    <h2 class="h5 mt-0">En proceso</h2>
+    {% for t in abiertos %}
+      <div class="tarea {% if t.estado == 'LISTO' %}ok{% else %}info{% endif %}">
+        <div class="icono"><i class="bi {% if t.estado == 'LISTO' %}bi-check2-circle{% else %}bi-hourglass-split{% endif %}"></i></div>
+        <div class="cuerpo"><div class="titulo">{{ t.get_tipo_display }}</div>
+          <div class="small text-body-secondary">Folio {{ t.folio }} · solicitado el {{ t.creado|date:"d/m/Y" }}{% if t.respuesta %} · {{ t.respuesta }}{% endif %}</div></div>
+        <span class="etiqueta {% if t.estado == 'LISTO' %}ok{% else %}pendiente{% endif %}">{{ t.get_estado_display }}</span>
+      </div>
+    {% endfor %}
+    {% endif %}
+
+    <h2 class="h5 {% if abiertos %}mt-4{% else %}mt-0{% endif %}">Historial de trámites, revisiones y citas</h2>
+    {% if eventos %}
+    <ul class="linea-tiempo">
+      {% for e in eventos %}
+      <li><span class="punto"><i class="bi {{ e.icono }}"></i></span>
+        <div class="fecha">{{ e.fecha|date:"d/m/Y H:i" }}{% if e.folio %} · folio {{ e.folio }}{% endif %}</div>
+        <div class="fw-semibold">{% if e.url_cal %}<a href="{% url 'calificacion_alumno' e.url_cal %}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}</div>
+        <div class="d-flex flex-wrap gap-2 align-items-center"><span class="etiqueta {% if e.clave in 'ENTREGADO LISTO ATENDIDA RATIFICADA MODIFICADA RESUELTA' %}ok{% elif e.clave in 'RECHAZADO CANCELADA NO_ASISTIO' %}cerrada{% else %}pendiente{% endif %}">{{ e.estado }}</span>
+          {% if e.detalle %}<span class="small text-body-secondary">{{ e.detalle|truncatechars:140 }}</span>{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="text-body-secondary">Todavía no tienes trámites, revisiones ni citas.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

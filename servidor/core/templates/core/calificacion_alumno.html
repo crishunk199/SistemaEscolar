@@ -1,50 +1,97 @@
 {% extends "core/base.html" %}
+{% block titulo %}{{ cal.asignacion.materia }} · {{ NOMBRE_ESCUELA }}{% endblock %}
 {% block contenido %}
-<p><a href="{% url 'alumno_inicio' %}">← Mis calificaciones</a></p>
-<h1>{{ cal.asignacion.materia }}</h1>
-<p class="sutil">{{ cal.asignacion.grupo }} · {{ cal.periodo.nombre }} · Docente: {{ cal.asignacion.maestro }}</p>
-<div class="rejilla">
-  <div class="tarjeta"><div class="sutil">Calificación</div><div class="cifra {% if cal.valor < 6 %}reprobada{% endif %}">{{ cal.valor }}</div><div class="sutil">Versión {{ cal.version }} · Faltas {{ cal.faltas }}</div></div>
-  <div class="tarjeta"><div class="sutil">Estado</div><div style="font-size:1.1rem;font-weight:600;margin:.4rem 0">{{ cal.get_estado_display }}</div>
-    {% if cal.vence_en and cal.estado == "PUBLICADA" %}<div class="sutil">Puedes responder hasta el <strong>{{ cal.vence_en|date:"d/m/Y" }}</strong></div>{% endif %}</div>
-</div>
-{% if cal.observaciones %}<div class="tarjeta"><strong>Observaciones del docente:</strong> {{ cal.observaciones }}</div>{% endif %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{% url 'alumno_inicio' %}">Inicio</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'alumno_calificaciones' %}">Calificaciones</a></li>
+  <li class="breadcrumb-item active">{{ cal.asignacion.materia }}</li></ol></nav>
 
-{% for r in revisiones %}
-<div class="tarjeta aviso">
-  <strong>Solicitud de revisión · {{ r.creada|date:"d/m/Y" }}</strong> — {{ r.get_estado_display }}
-  <p><em>Tu motivo:</em> {{ r.motivo }}</p>
-  {% if r.respuesta %}<p><em>Respuesta:</em> {{ r.respuesta }}</p>{% endif %}
-</div>
-{% endfor %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <h1 class="h3 mt-0 mb-1">{{ cal.asignacion.materia }}</h1>
+      <div class="small text-body-secondary mb-3">{{ cal.periodo.nombre }} · {{ cal.asignacion.grupo }} · {{ cal.asignacion.maestro }}</div>
+      <div class="d-flex align-items-end gap-3 mb-3">
+        <div class="cifra {% if cal.valor < 6 %}reprobada{% endif %}" style="font-size:3.4rem">{{ cal.valor }}</div>
+        <div class="small text-body-secondary pb-2">{{ cal.faltas }} faltas{% if cal.version > 1 %}<br>versión {{ cal.version }} (fue modificada){% endif %}</div>
+      </div>
+      {% if cal.observaciones %}<div class="alert bg-marca-suave border-0 small mb-3"><i class="bi bi-chat-quote me-1"></i><strong>Observación del docente:</strong> {{ cal.observaciones }}</div>{% endif %}
 
-{% if puede %}
-<div class="tarjeta">
-  <h2 style="margin-top:0">¿Estás de acuerdo con tu calificación?</h2>
-  <form method="post" class="needs-validation" novalidate>{% csrf_token %}
-    <label style="font-weight:400"><input type="radio" class="form-check-input" name="tipo" value="enterado" checked>
-      <strong>Sí, doy mi enterado.</strong> <span class="sutil">«{{ decl_enterado }}»</span></label>
-    <label style="font-weight:400"><input type="radio" class="form-check-input" name="tipo" value="revision">
-      <strong>No, {% if escalaria %}quiero que lo revise coordinación{% else %}solicito revisión a mi docente{% endif %}.</strong></label>
-    <div id="motivo" data-mostrar-si="tipo=revision"><label for="motivo-txt">Motivo (explica qué crees que está mal)</label>
-      <textarea id="motivo-txt" name="motivo" rows="4" maxlength="2000" minlength="10" data-requerido-si-visible></textarea>
-      <div class="invalid-feedback">Explica el motivo con al menos una frase.</div></div>
-    <label>Confirma con tu contraseña</label>
-    <div class="input-group" style="max-width:340px"><input type="password" id="contra-acuse" name="contrasena" class="form-control" required autocomplete="current-password">
-      <button class="btn btn-outline-secondary" type="button" data-ver-contrasena="#contra-acuse" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
-      <div class="invalid-feedback">Escribe tu contraseña.</div></div>
-    <p class="sutil">Después te enviaremos un código de 6 dígitos a tu correo. Esto funciona como tu firma.</p>
-    <p class="mt-3"><button type="submit" class="btn btn-primary"><i class="bi bi-envelope-check me-2"></i>Continuar y recibir código</button></p>
-  </form>
+      <!-- avance del trámite de esta calificación -->
+      {% with e=cal.estado %}
+      <ol class="list-unstyled mb-0 small">
+        <li class="d-flex gap-2 mb-2"><i class="bi bi-check-circle-fill text-success"></i><span><strong>Publicada</strong> {{ cal.publicada_en|date:"d/m/Y" }}</span></li>
+        <li class="d-flex gap-2 mb-2">
+          {% if e == "PUBLICADA" %}<i class="bi bi-circle text-warning"></i><span><strong>Tu respuesta</strong> · pendiente{% if cal.vence_en %}, hasta el {{ cal.vence_en|date:"d/m/Y" }}{% endif %}</span>
+          {% elif e == "EN_REVISION" or e == "ESCALADA" %}<i class="bi bi-hourglass-split text-warning"></i><span><strong>En revisión</strong> · {{ cal.get_estado_display|lower }}</span>
+          {% else %}<i class="bi bi-check-circle-fill text-success"></i><span><strong>{{ cal.get_estado_display }}</strong></span>{% endif %}
+        </li>
+        <li class="d-flex gap-2">{% if e == "DEFINITIVA" %}<i class="bi bi-lock-fill text-success"></i><span><strong>Definitiva</strong> · acta cerrada</span>
+          {% else %}<i class="bi bi-circle text-body-secondary"></i><span class="text-body-secondary">Definitiva cuando se cierre el acta</span>{% endif %}</li>
+      </ol>
+      {% endwith %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if puede %}
+    <div class="card shadow-sm"><div class="card-body">
+      <h2 class="h5 mt-0">¿Estás de acuerdo con tu calificación?</h2>
+      <form method="post" class="needs-validation" novalidate>{% csrf_token %}
+        <div class="vstack gap-2 mb-3">
+          <label class="tarea ok m-0" style="cursor:pointer"><input type="radio" class="form-check-input flex-none" name="tipo" value="enterado" checked>
+            <div class="cuerpo"><div class="titulo">Sí, doy mi enterado</div><div class="small text-body-secondary">«{{ decl_enterado }}»</div></div></label>
+          <label class="tarea m-0" style="cursor:pointer"><input type="radio" class="form-check-input flex-none" name="tipo" value="revision">
+            <div class="cuerpo"><div class="titulo">No, {% if escalaria %}quiero que lo revise coordinación{% else %}pido revisión a mi docente{% endif %}</div>
+              <div class="small text-body-secondary">{% if escalaria %}Tu docente ya respondió; coordinación dará la resolución final.{% else %}Tu docente tiene unos días hábiles para responderte por escrito.{% endif %}</div></div></label>
+        </div>
+        <div id="motivo" data-mostrar-si="tipo=revision" class="mb-3"><label class="form-label" for="motivo-txt">Motivo (explica qué crees que está mal)</label>
+          <textarea id="motivo-txt" class="form-control" name="motivo" rows="4" maxlength="2000" minlength="10" data-requerido-si-visible></textarea>
+          <div class="invalid-feedback">Explica el motivo con al menos una frase.</div></div>
+        <label class="form-label" for="contra-acuse">Confirma con tu contraseña</label>
+        <div class="input-group mb-2" style="max-width:360px"><input type="password" id="contra-acuse" name="contrasena" class="form-control" required autocomplete="current-password">
+          <button class="btn btn-outline-secondary" type="button" data-ver-contrasena="#contra-acuse" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
+          <div class="invalid-feedback">Escribe tu contraseña.</div></div>
+        <p class="small text-body-secondary">Después te enviaremos un código de 6 dígitos a tu correo. Esto funciona como tu firma.</p>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-envelope-check me-2"></i>Continuar y recibir código</button>
+      </form>
+    </div></div>
+    {% elif cal.estado == "PUBLICADA" %}
+      <div class="alert alert-warning">El plazo para responder venció. Si tienes una inconformidad, acude a control escolar.</div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+      <span class="small text-body-secondary me-auto">¿Prefieres platicarlo en persona?</span>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'alumno_agendar' cal.asignacion.maestro_id %}?cal={{ cal.id }}"><i class="bi bi-calendar-plus me-1"></i>Agendar cita de aclaración</a>
+    </div>
+
+    {% if revisiones or cal.citas.all %}
+    <h2 class="h5 mt-4">Seguimiento</h2>
+    <ul class="linea-tiempo">
+      {% for r in revisiones %}
+      <li><span class="punto"><i class="bi bi-chat-square-text"></i></span>
+        <div class="fecha">{{ r.creada|date:"d/m/Y H:i" }}</div>
+        <div class="fw-semibold">Solicitud de revisión · {{ r.get_estado_display }}</div>
+        <div class="small"><em>Tu motivo:</em> {{ r.motivo }}</div>
+        {% if r.respuesta %}<div class="small mt-1"><em>Respuesta ({{ r.respondida_en|date:"d/m/Y" }}):</em> {{ r.respuesta }}</div>{% endif %}
+      </li>
+      {% endfor %}
+      {% for c in cal.citas.all %}
+      <li><span class="punto"><i class="bi bi-calendar-event"></i></span>
+        <div class="fecha">{{ c.inicio|date:"d/m/Y H:i" }} · {{ c.lugar }}</div>
+        <div class="fw-semibold">Cita con {{ c.maestro }} · {{ c.get_estado_display }}</div>
+        {% if c.nota %}<div class="small">{{ c.nota }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
 </div>
-{% elif cal.estado == "PUBLICADA" %}
-<div class="tarjeta">El plazo para responder venció. Si tienes una inconformidad, acude a control escolar.</div>
-{% endif %}
 
 {% if acuses %}
-<h2>Comprobantes</h2>
+<h2 class="h5 mt-4">Comprobantes</h2>
 <div class="tabla-scroll"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Versión</th><th>Huella (SHA-256)</th></tr></thead><tbody>
-{% for a in acuses %}<tr><td>{{ a.creado|date:"d/m/Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.version }}</td><td><code style="font-size:.78rem">{{ a.hash_contenido|truncatechars:24 }}</code></td></tr>{% endfor %}
+{% for a in acuses %}<tr><td>{{ a.creado|date:"d/m/Y H:i" }}</td><td>{{ a.get_tipo_display }}</td><td>{{ a.version }}</td><td><code>{{ a.hash_contenido|truncatechars:24 }}</code></td></tr>{% endfor %}
 </tbody></table></div>
 {% endif %}
 {% endblock %}

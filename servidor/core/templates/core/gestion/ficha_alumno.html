@@ -1,0 +1,47 @@
+{% extends "core/base.html" %}
+{% block titulo %}{{ alumno.nombre_completo }} · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% url 'gestion_alumnos' as u_alumnos %}{% include "core/gestion/_migas.html" with padre="Alumnos" padre_url=u_alumnos actual=alumno.matricula %}
+<div class="cabeza-persona">
+  <div class="avatar-upn">{{ alumno.usuario.first_name|first }}{{ alumno.usuario.last_name|first }}</div>
+  <div class="me-auto min-w-0"><h1>{{ alumno.nombre_completo }}</h1>
+    <div class="small text-body-secondary">Matrícula {{ alumno.matricula }} · {{ alumno.grupo|default:"sin grupo" }} · {% if alumno.activo %}<span class="etiqueta ok">Activo</span>{% else %}<span class="etiqueta cerrada">Baja</span>{% endif %}</div></div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if puede_restablecer %}<form method="post" action="{% url 'restablecer' %}" data-confirmar="Se generará una contraseña nueva para {{ alumno.matricula }}.">{% csrf_token %}<input type="hidden" name="usuario" value="{{ alumno.matricula }}"><button class="btn btn-outline-primary"><i class="bi bi-key me-1"></i>Restablecer contraseña</button></form>{% endif %}
+    <form method="post" data-confirmar="{% if alumno.activo %}El alumno ya no podrá entrar al portal.{% else %}El alumno podrá volver a entrar.{% endif %}">{% csrf_token %}
+      <button class="btn {% if alumno.activo %}btn-outline-danger{% else %}btn-outline-success{% endif %}" name="accion" value="{% if alumno.activo %}baja{% else %}activar{% endif %}">{% if alumno.activo %}Dar de baja{% else %}Reactivar{% endif %}</button></form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<input type="hidden" name="accion" value="datos"><div class="card-body">
+      <h2 class="h5 mt-0">Datos</h2>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label small" for="nombre">Nombre</label><input class="form-control" id="nombre" name="nombre" value="{{ alumno.usuario.first_name }}"></div>
+        <div class="col-6"><label class="form-label small" for="apellidos">Apellidos</label><input class="form-control" id="apellidos" name="apellidos" value="{{ alumno.usuario.last_name }}"></div>
+        <div class="col-12"><label class="form-label small" for="correo">Correo (para códigos y avisos)</label><input type="email" class="form-control" id="correo" name="correo" value="{{ alumno.usuario.email }}"></div>
+        <div class="col-12"><label class="form-label small" for="curp">CURP</label><input class="form-control text-uppercase" id="curp" name="curp" maxlength="18" value="{{ alumno.curp }}"></div>
+        <div class="col-12"><label class="form-label small" for="grupo">Grupo</label><select class="form-select" id="grupo" name="grupo">{% for g in grupos %}<option value="{{ g.id }}" {% if alumno.grupo_id == g.id %}selected{% endif %}>{{ g }} {{ g.turno }}</option>{% endfor %}</select></div>
+        <div class="col-7"><label class="form-label small" for="tutor">Tutor</label><input class="form-control" id="tutor" name="tutor" value="{{ alumno.tutor }}"></div>
+        <div class="col-5"><label class="form-label small" for="tel">Teléfono</label><input class="form-control" id="tel" name="telefono_tutor" value="{{ alumno.telefono_tutor }}"></div>
+      </div>
+    </div><div class="card-footer text-end"><button class="btn btn-primary btn-sm">Guardar datos</button></div></form>
+  </div>
+  <div class="col-lg-8">
+    <h2 class="h5 mt-0">Historial académico <span class="small fw-normal text-body-secondary">· promedio general {{ k.promedio_general|default:"–" }}</span></h2>
+    {% for c in k.ciclos %}
+      <div class="tabla-scroll mb-3"><table>
+        <thead><tr><th>Ciclo {{ c.ciclo }} · {{ c.grupo }}</th>{% for p in c.periodos %}<th class="num">{{ p.nombre }}</th>{% endfor %}<th class="num">Prom.</th><th>Situación</th></tr></thead>
+        <tbody>{% for f in c.filas %}<tr><td>{{ f.materia }}</td>{% for cal in f.celdas %}<td class="num">{% if cal %}<a href="{% url 'calificacion_control' cal.id %}">{{ cal.valor }}</a>{% else %}–{% endif %}</td>{% endfor %}<td class="num fw-bold">{{ f.promedio|default:"–" }}</td><td><span class="etiqueta {% if f.situacion == 'Acreditada' %}ok{% elif f.situacion == 'No acreditada' %}revision{% else %}pendiente{% endif %}">{{ f.situacion }}</span></td></tr>{% endfor %}</tbody>
+      </table></div>
+    {% empty %}<p class="text-body-secondary">Sin calificaciones publicadas.</p>{% endfor %}
+
+    <h2 class="h5 mt-4">Trámites, revisiones y citas</h2>
+    {% if eventos %}<ul class="linea-tiempo">{% for e in eventos %}
+      <li><span class="punto"><i class="bi {{ e.icono }}"></i></span><div class="fecha">{{ e.fecha|date:"d/m/Y H:i" }}{% if e.folio %} · {{ e.folio }}{% endif %}</div>
+        <div class="fw-semibold">{{ e.titulo }}</div><span class="etiqueta">{{ e.estado }}</span> <span class="small text-body-secondary">{{ e.detalle|truncatechars:120 }}</span></li>
+    {% endfor %}</ul>{% else %}<p class="text-body-secondary">Sin movimientos.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

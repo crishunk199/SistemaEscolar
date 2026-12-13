@@ -1,0 +1,33 @@
+{% extends "core/base.html" %}
+{% block titulo %}Asignación de materias · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Asignación de materias" %}
+<h1>Asignación de materias · ciclo {{ ciclo|default:"" }}</h1>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<input type="hidden" name="accion" value="asignar"><div class="card-body">
+      <h2 class="h5 mt-0">Asignar o cambiar docente</h2>
+      <label class="form-label small" for="grupo">Grupo</label><select class="form-select mb-2" id="grupo" name="grupo" required>{% for g in grupos %}<option value="{{ g.id }}">{{ g }} {{ g.turno }}</option>{% endfor %}</select>
+      <label class="form-label small" for="materia">Materia</label><select class="form-select mb-2" id="materia" name="materia" required>{% for m in materias %}<option value="{{ m.id }}">{{ m }}</option>{% endfor %}</select>
+      <label class="form-label small" for="maestro">Docente</label><select class="form-select" id="maestro" name="maestro" required>{% for d in maestros %}<option value="{{ d.id }}">{{ d }} ({{ d.n }} materias)</option>{% endfor %}</select>
+      <p class="small text-body-secondary mt-2 mb-0">Si la materia ya estaba asignada en ese grupo, se cambia de docente; sus calificaciones se conservan.</p>
+    </div><div class="card-footer text-end"><button class="btn btn-primary">Guardar</button></div></form>
+    <form method="post" class="card shadow-sm mt-3" novalidate>{% csrf_token %}<input type="hidden" name="accion" value="materia"><div class="card-body">
+      <h2 class="h6 mt-0">Nueva materia</h2>
+      <div class="d-flex gap-2"><input class="form-control" name="nombre" placeholder="Nombre" required maxlength="80"><input class="form-control" style="max-width:110px" name="clave" placeholder="Clave" maxlength="15"></div>
+    </div><div class="card-footer text-end"><button class="btn btn-sm btn-outline-primary">Agregar materia</button></div></form>
+    <h2 class="h6 mt-4">Carga por docente</h2>
+    <ul class="list-unstyled small">{% for d in maestros %}<li class="d-flex justify-content-between border-bottom py-1"><span>{{ d }}</span><strong>{{ d.n }}</strong></li>{% endfor %}</ul>
+  </div>
+  <div class="col-lg-8">
+    <div class="input-group input-group-sm mb-2" style="max-width:300px"><span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="search" class="form-control" placeholder="Filtrar grupo, materia o docente" data-filtrar="#tabla-asig" aria-label="Filtrar"></div>
+    <div class="tabla-scroll"><table id="tabla-asig">
+      <thead><tr><th>Grupo</th><th>Materia</th><th>Docente</th><th class="num">Calif.</th><th></th></tr></thead>
+      <tbody>{% for a in asignaciones %}<tr><td>{{ a.grupo }}</td><td class="fw-semibold">{{ a.materia }}</td><td>{{ a.maestro }}</td><td class="num">{{ a.n }}</td>
+        <td class="text-end">{% if not a.n %}<form method="post" data-confirmar="¿Quitar {{ a.materia }} de {{ a.grupo }}?">{% csrf_token %}<input type="hidden" name="accion" value="quitar"><input type="hidden" name="asignacion" value="{{ a.id }}"><button class="btn btn-sm btn-link text-danger" aria-label="Quitar"><i class="bi bi-trash"></i></button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-center text-body-secondary py-4">Sin asignaciones en este ciclo.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

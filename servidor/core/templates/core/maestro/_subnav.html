@@ -1,0 +1,10 @@
+{% with n=request.resolver_match.url_name %}
+<nav class="subnav" aria-label="Secciones del docente">
+  <a href="{% url 'maestro_inicio' %}" class="{% if n == 'maestro_inicio' or n == 'captura' %}active{% endif %}"><i class="bi bi-journal-check"></i>Mis materias</a>
+  <a href="{% url 'maestro_excel' %}" class="{% if n == 'maestro_excel' %}active{% endif %}"><i class="bi bi-file-earmark-spreadsheet"></i>Subir Excel</a>
+  {% if user.maestro %}
+  <a href="{% url 'maestro_aclaraciones' %}" class="{% if n == 'maestro_aclaraciones' or n == 'maestro_citar' or n == 'revision_responder' %}active{% endif %}"><i class="bi bi-chat-square-text"></i>Aclaraciones y citas{% if PEND_DOCENTE %} <span class="badge rounded-pill text-bg-warning">{{ PEND_DOCENTE }}</span>{% endif %}</a>
+  <a href="{% url 'maestro_horario' %}" class="{% if n == 'maestro_horario' %}active{% endif %}"><i class="bi bi-clock"></i>Mi horario de atención</a>
+  {% endif %}
+</nav>
+{% endwith %}

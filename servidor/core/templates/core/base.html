@@ -22,11 +22,11 @@
 <body class="{% block clase_body %}{% endblock %}">
 {% block cabecera %}
 {% include "core/motivos/cenefa_zigzag.html" with clase="cenefa-zigzag" %}
-<nav class="navbar navbar-expand-lg barra-upn">
+<nav class="navbar navbar-expand-xl barra-upn">
   <div class="container-lg">
     <a class="navbar-brand" href="{% url 'inicio' %}">{% include "core/_logo_upn.html" %}
       <span class="d-flex flex-column min-w-0"><span class="titulo nombre">Unidad Huejutla</span><span class="lugar nombre d-none d-sm-block">Chililico, Huejutla, Hidalgo</span></span></a>
-    <div class="controles d-flex align-items-center gap-2 order-lg-last">
+    <div class="controles d-flex align-items-center gap-2 order-xl-last">
       <button type="button" class="btn-tema" data-accion="tema" aria-label="Cambiar modo claro u oscuro" data-bs-toggle="tooltip" data-bs-title="Modo claro / oscuro">
         <i class="bi bi-moon-stars"></i><i class="bi bi-sun"></i>
       </button>
@@ -38,22 +38,48 @@
     </div>
     {% if user.is_authenticated %}
     <div class="collapse navbar-collapse" id="menu">
-      <ul class="navbar-nav ms-auto me-lg-2">
-        {% if user.is_staff %}
-          <li class="nav-item"><a class="nav-link {% if '/panel' in request.path %}active{% endif %}" href="{% url 'panel' %}"><i class="bi bi-speedometer2 me-1"></i>Panel</a></li>
-          <li class="nav-item"><a class="nav-link {% if '/maestro' in request.path %}active{% endif %}" href="{% url 'maestro_inicio' %}"><i class="bi bi-pencil-square me-1"></i>Captura</a></li>
-          <li class="nav-item"><a class="nav-link" href="/administracion/"><i class="bi bi-gear me-1"></i>Administración</a></li>
+      <ul class="navbar-nav ms-auto me-xl-2">
+        {% if ES_PERSONAL %}
+          <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'panel' %}active{% endif %}" href="{% url 'panel' %}"><i class="bi bi-speedometer2 me-1"></i>Panel</a></li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle {% if '/panel/' in request.path and request.resolver_match.url_name != 'panel' %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-grid me-1"></i>Gestión</a>
+            <ul class="dropdown-menu shadow">
+              {% if P.gestionar_alumnos %}<li><h6 class="dropdown-header">Control escolar</h6></li>
+                <li><a class="dropdown-item" href="{% url 'gestion_alumnos' %}"><i class="bi bi-people me-2"></i>Alumnos</a></li>{% endif %}
+              {% if P.atender_tramites %}<li><a class="dropdown-item" href="{% url 'gestion_tramites' %}"><i class="bi bi-file-earmark-text me-2"></i>Trámites</a></li>{% endif %}
+              {% if P.gestionar_periodos %}<li><a class="dropdown-item" href="{% url 'gestion_periodos' %}"><i class="bi bi-calendar-range me-2"></i>Periodos y publicación</a></li>{% endif %}
+              {% if P.gestionar_calendario %}<li><a class="dropdown-item" href="{% url 'gestion_inhabiles' %}"><i class="bi bi-calendar-x me-2"></i>Días inhábiles</a></li>{% endif %}
+              {% if P.restablecer_contrasenas %}<li><a class="dropdown-item" href="{% url 'restablecer' %}"><i class="bi bi-key me-2"></i>Restablecer contraseña</a></li>{% endif %}
+              {% if P.gestionar_maestros %}<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">Coordinación académica</h6></li>
+                <li><a class="dropdown-item" href="{% url 'nuevo_maestro' %}"><i class="bi bi-person-badge me-2"></i>Docentes</a></li>{% endif %}
+              {% if P.gestionar_asignaciones %}<li><a class="dropdown-item" href="{% url 'gestion_asignaciones' %}"><i class="bi bi-diagram-3 me-2"></i>Asignación de materias</a></li>{% endif %}
+              {% if P.resolver_escaladas or P.supervisar_citas %}<li><a class="dropdown-item" href="{% url 'gestion_revisiones' %}"><i class="bi bi-chat-square-text me-2"></i>Revisiones y citas</a></li>{% endif %}
+              <li><hr class="dropdown-divider"></li>
+              {% if P.publicar_avisos %}<li><a class="dropdown-item" href="{% url 'gestion_avisos' %}"><i class="bi bi-megaphone me-2"></i>Avisos</a></li>{% endif %}
+              {% if P.ver_bitacora %}<li><a class="dropdown-item" href="{% url 'gestion_bitacora' %}"><i class="bi bi-shield-check me-2"></i>Bitácora</a></li>{% endif %}
+              {% if ES_ROOT %}<li><a class="dropdown-item" href="{% url 'gestion_personal' %}"><i class="bi bi-person-gear me-2"></i>Personal y roles</a></li>
+                <li><a class="dropdown-item" href="/administracion/"><i class="bi bi-gear me-2"></i>Configuración técnica</a></li>{% endif %}
+            </ul>
+          </li>
+          {% if user.maestro or ES_ROOT %}<li class="nav-item"><a class="nav-link {% if '/maestro' in request.path %}active{% endif %}" href="{% url 'maestro_inicio' %}"><i class="bi bi-journal-check me-1"></i>{% if user.maestro %}Mis materias{% else %}Captura{% endif %}</a></li>{% endif %}
         {% elif user.maestro %}
-          <li class="nav-item"><a class="nav-link active" href="{% url 'maestro_inicio' %}"><i class="bi bi-journal-check me-1"></i>Mis materias</a></li>
+          <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'maestro_inicio' or '/captura/' in request.path or '/excel' in request.path %}active{% endif %}" href="{% url 'maestro_inicio' %}"><i class="bi bi-journal-check me-1"></i>Mis materias</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/aclaraciones' in request.path or '/revision/' in request.path %}active{% endif %}" href="{% url 'maestro_aclaraciones' %}"><i class="bi bi-chat-square-text me-1"></i>Aclaraciones{% if PEND_DOCENTE %} <span class="badge rounded-pill text-bg-warning">{{ PEND_DOCENTE }}</span>{% endif %}</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/horario' in request.path %}active{% endif %}" href="{% url 'maestro_horario' %}"><i class="bi bi-clock me-1"></i>Mi horario</a></li>
         {% elif user.alumno %}
-          <li class="nav-item"><a class="nav-link active" href="{% url 'alumno_inicio' %}"><i class="bi bi-mortarboard me-1"></i>Mis calificaciones</a></li>
+          <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'alumno_inicio' %}active{% endif %}" href="{% url 'alumno_inicio' %}"><i class="bi bi-house me-1"></i>Inicio{% if PEND_ALUMNO %} <span class="badge rounded-pill text-bg-warning">{{ PEND_ALUMNO }}</span>{% endif %}</a></li>
+          <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'alumno_calificaciones' or '/calificacion/' in request.path %}active{% endif %}" href="{% url 'alumno_calificaciones' %}"><i class="bi bi-mortarboard me-1"></i>Calificaciones</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/historial' in request.path %}active{% endif %}" href="{% url 'alumno_historial' %}"><i class="bi bi-clock-history me-1"></i>Historial</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/tramites' in request.path %}active{% endif %}" href="{% url 'alumno_tramites' %}"><i class="bi bi-file-earmark-text me-1"></i>Trámites</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/citas' in request.path %}active{% endif %}" href="{% url 'alumno_citas' %}"><i class="bi bi-calendar-event me-1"></i>Citas</a></li>
         {% endif %}
         <li class="nav-item dropdown">
           <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="bi bi-person-circle me-1"></i>{{ user.first_name|default:user.username }}
           </a>
           <ul class="dropdown-menu dropdown-menu-end shadow">
-            <li><span class="dropdown-item-text small text-body-secondary">{{ user.get_full_name|default:user.username }}</span></li>
+            <li><span class="dropdown-item-text small"><span class="d-block fw-semibold">{{ user.get_full_name|default:user.username }}</span>
+              {% for r in ROLES_USUARIO %}<span class="chip-rol mt-1 me-1">{{ r }}</span>{% empty %}<span class="text-body-secondary">{% if user.maestro %}Docente{% elif user.alumno %}Alumno · {{ user.alumno.matricula }}{% endif %}</span>{% endfor %}</span></li>
             <li><a class="dropdown-item" href="{% url 'cambiar_contrasena' %}"><i class="bi bi-key me-2"></i>Cambiar contraseña</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}

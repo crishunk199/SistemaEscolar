@@ -1,6 +1,7 @@
 {% extends "core/base.html" %}
 {% block titulo %}Captura · {{ asignacion.materia }} {{ asignacion.grupo }}{% endblock %}
 {% block contenido %}
+{% include "core/maestro/_subnav.html" %}
 <nav aria-label="breadcrumb"><ol class="breadcrumb small">
   <li class="breadcrumb-item"><a href="{% url 'maestro_inicio' %}">Mis materias</a></li>
   <li class="breadcrumb-item active">{{ asignacion.materia }} · {{ asignacion.grupo }}</li></ol></nav>
@@ -15,9 +16,15 @@
   <div>Las calificaciones ya publicadas no se editan aquí: se cambian respondiendo la solicitud de revisión del alumno.
   <span class="d-none d-md-inline">Usa <kbd>Enter</kbd> o <kbd>↓</kbd> para pasar al siguiente alumno y <kbd>Ctrl</kbd>+<kbd>S</kbd> para guardar.</span></div></div>
 
-<div class="input-group mb-3" style="max-width:360px">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+<div class="input-group" style="max-width:360px">
   <span class="input-group-text"><i class="bi bi-search"></i></span>
   <input type="search" class="form-control" placeholder="Buscar alumno o matrícula" data-filtrar="#tabla-captura" data-contador="#contador" aria-label="Buscar alumno">
+</div>
+<div class="ms-auto d-flex flex-wrap gap-2">
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'maestro_excel_plantilla' periodo.id %}?asignacion={{ asignacion.id }}"><i class="bi bi-download me-1"></i>Plantilla Excel</a>
+  {% if not bloqueado %}<a class="btn btn-sm btn-outline-primary" href="{% url 'maestro_excel' %}?asignacion={{ asignacion.id }}&periodo={{ periodo.id }}"><i class="bi bi-upload me-1"></i>Subir Excel</a>{% endif %}
+</div>
 </div>
 <small id="contador" class="text-body-secondary d-block mb-2"></small>
 

@@ -42,8 +42,8 @@ if ! venv/bin/python manage.py shell -v0 -c "from core.models import Alumno; imp
   echo "Base vacía: cargando datos de prueba"
   venv/bin/python manage.py datos_demo --forzar >/dev/null
 fi
-# El túnel es público: toda cuenta que siga con la contraseña de ejemplo (admin123, maestro123,
-# alumno123) recibe una al azar. Las cuentas con contraseña propia no se tocan.
+# El túnel es público: toda cuenta que siga con la contraseña de ejemplo (admin123, personal123,
+# maestro123, alumno123) recibe una al azar. Las cuentas con contraseña propia no se tocan.
 venv/bin/python manage.py shell -v0 -c "
 import os, secrets
 from django.contrib.auth.models import User
@@ -51,11 +51,12 @@ archivo = '.credenciales_prueba'
 c = {}
 if os.path.exists(archivo):
     c = dict(l.split('=', 1) for l in open(archivo).read().split() if '=' in l)
-for rol in ('admin', 'maestro', 'alumno'):
+for rol in ('admin', 'personal', 'maestro', 'alumno'):
     c.setdefault(rol, secrets.token_urlsafe(8))
 cambiadas = 0
 for u in User.objects.all():
-    rol = 'admin' if u.is_superuser else ('maestro' if hasattr(u, 'maestro') else 'alumno')
+    rol = ('admin' if u.is_superuser else 'personal' if u.roles_personal.exists()
+           else 'maestro' if hasattr(u, 'maestro') else 'alumno')
     if u.check_password(rol + '123'):
         u.set_password(c[rol]); u.save(); cambiadas += 1
 open(archivo, 'w').write(chr(10).join(f'{k}={v}' for k, v in c.items()))
@@ -64,6 +65,7 @@ if cambiadas:
     print(f'Contraseñas de ejemplo reemplazadas por unas al azar en {cambiadas} cuentas')
 "
 CRED_ADMIN=$(grep '^admin=' .credenciales_prueba | cut -d= -f2- || true)
+CRED_PERSONAL=$(grep '^personal=' .credenciales_prueba | cut -d= -f2- || true)
 CRED_MAESTRO=$(grep '^maestro=' .credenciales_prueba | cut -d= -f2- || true)
 CRED_ALUMNO=$(grep '^alumno=' .credenciales_prueba | cut -d= -f2- || true)
 
@@ -154,9 +156,10 @@ cat <<FIN
   (o la local si la PC está en la misma red).
 
   Usuarios de prueba (contraseñas al azar de esta instalación):
-      Dirección  admin / ${CRED_ADMIN:-admin123}
-      Maestro    mtra.lopez / ${CRED_MAESTRO:-maestro123}
-      Alumno     26001 / ${CRED_ALUMNO:-alumno123}
+      Admin general  admin / ${CRED_ADMIN:-admin123}
+      Personal       direccion · control · coordinacion / ${CRED_PERSONAL:-personal123}
+      Docente        mtra.lopez / ${CRED_MAESTRO:-maestro123}
+      Alumno         26001 / ${CRED_ALUMNO:-alumno123}
 
 FIN
 echo -e "${AMARILLO}  No compartas estas contraseñas: la dirección pública es accesible para cualquiera."

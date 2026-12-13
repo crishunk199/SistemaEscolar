@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}
+{% block titulo %}Calificaciones · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/alumno/_subnav.html" %}
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1 class="mb-0">Boleta del ciclo {{ alumno.grupo.ciclo|default:"" }}</h1>
+    <div class="small text-body-secondary">{{ alumno.nombre_completo }} · {{ alumno.matricula }}{% if alumno.grupo %} · {{ alumno.grupo }}{% endif %}</div></div>
+  {% if b.periodos %}<a class="btn btn-outline-primary" href="{% url 'alumno_boleta' %}" target="_blank"><i class="bi bi-printer me-2"></i>Imprimir boleta</a>{% endif %}
+</div>
+
+{% if b.periodos %}
+<div class="d-flex flex-wrap gap-3 small mb-3">
+  <span><span class="etiqueta pendiente"><i class="bi bi-pen"></i></span> espera tu enterado</span>
+  <span><span class="etiqueta revision"><i class="bi bi-hourglass-split"></i></span> en revisión</span>
+  <span><span class="etiqueta ok"><i class="bi bi-check2"></i></span> enterado o definitiva</span>
+  <span class="text-body-secondary">Toca una calificación para ver el detalle, dar tu enterado o pedir revisión.</span>
+</div>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Materia</th>{% for p in b.periodos %}<th class="num">{{ p.nombre }}</th>{% endfor %}<th class="num">Promedio</th><th class="num">Faltas</th></tr></thead>
+  <tbody>
+  {% for m in b.materias %}
+    <tr>
+      <td><div class="fw-semibold">{{ m.materia }}</div><div class="small text-body-secondary">{{ m.maestro }}</div></td>
+      {% for c in m.celdas %}<td class="num" {% if c.observaciones %}data-bs-toggle="tooltip" data-bs-title="{{ c.observaciones }}"{% endif %}>
+        {% if c %}<a href="{% url 'calificacion_alumno' c.id %}" class="text-decoration-none d-inline-flex flex-column align-items-center gap-1">
+          <span class="fs-5 fw-bold {% if c.valor < 6 %}reprobada{% endif %}">{{ c.valor }}</span>
+          {% if c.estado == "PUBLICADA" %}<span class="etiqueta pendiente"><i class="bi bi-pen me-1"></i>Dar enterado</span>
+          {% elif c.estado == "EN_REVISION" or c.estado == "ESCALADA" %}<span class="etiqueta revision"><i class="bi bi-hourglass-split me-1"></i>En revisión</span>
+          {% else %}<span class="etiqueta ok" title="{{ c.get_estado_display }}"><i class="bi bi-check2"></i></span>{% endif %}</a>
+        {% else %}<span class="text-body-secondary">–</span>{% endif %}</td>{% endfor %}
+      <td class="num"><strong class="{% if m.promedio and m.promedio < 6 %}reprobada{% endif %}">{{ m.promedio|default:"–" }}</strong></td>
+      <td class="num">{{ m.faltas }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th>Promedio general</th>{% for p in b.periodos %}<td></td>{% endfor %}<th class="num">{{ b.promedio_general|default:"–" }}</th><td></td></tr></tfoot>
+</table>
+</div>
+{% else %}
+  <div class="text-center py-5 text-body-secondary"><i class="bi bi-hourglass display-5 d-block mb-3"></i>Todavía no hay calificaciones publicadas.<br>Cuando control escolar las publique aparecerán aquí y te llegará un correo.</div>
+{% endif %}
+{% endblock %}

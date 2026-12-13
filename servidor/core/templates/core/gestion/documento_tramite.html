@@ -1,0 +1,38 @@
+{% extends "core/base.html" %}
+{% block titulo %}{{ t.get_tipo_display }} · {{ alumno.matricula }}{% endblock %}
+{% block clase_main %}container-lg py-4{% endblock %}
+{% block contenido %}
+<div class="no-imprimir d-flex gap-2 mb-3"><button type="button" class="btn btn-primary" id="btn-imprimir"><i class="bi bi-printer me-1"></i>Imprimir (carta)</button>
+  <a class="btn btn-outline-secondary" href="{% url 'gestion_tramites' %}">Volver</a></div>
+<div class="hoja-carta">
+  <div class="d-flex align-items-center gap-3 mb-4" style="border-bottom:2px solid #222;padding-bottom:.6rem">
+    <div style="width:70px">{% include "core/_logo_upn.html" %}</div>
+    <div><div class="fw-bold" style="font-size:13pt">{{ NOMBRE_ESCUELA }}</div><div style="font-size:9.5pt">Control escolar{% if DIRECCION_ESCUELA %} · {{ DIRECCION_ESCUELA }}{% endif %}</div></div>
+    <div class="ms-auto text-end" style="font-size:9pt">Folio {{ t.folio }}<br>{{ hoy|date:"j \d\e F \d\e Y" }}</div>
+  </div>
+  {% if t.tipo == "KARDEX" %}
+    <h1 class="text-center" style="font-size:15pt">HISTORIAL ACADÉMICO</h1>
+    <p><strong>{{ alumno.nombre_completo }}</strong> · Matrícula {{ alumno.matricula }}{% if alumno.curp %} · CURP {{ alumno.curp }}{% endif %}</p>
+    {% for c in k.ciclos %}
+      <p class="mb-1 mt-3"><strong>Ciclo {{ c.ciclo }}</strong> · {{ c.grupo }} · promedio {{ c.promedio|default:"–" }}</p>
+      <table><thead><tr><th>Materia</th>{% for p in c.periodos %}<th>{{ p.nombre }}</th>{% endfor %}<th>Promedio</th><th>Situación</th></tr></thead>
+        <tbody>{% for f in c.filas %}<tr><td>{{ f.materia }}</td>{% for cal in f.celdas %}<td style="text-align:center">{{ cal.valor|default:"–" }}</td>{% endfor %}<td style="text-align:center"><strong>{{ f.promedio|default:"–" }}</strong></td><td>{{ f.situacion }}</td></tr>{% endfor %}</tbody></table>
+    {% endfor %}
+    <p class="mt-3"><strong>Promedio general: {{ k.promedio_general|default:"–" }}</strong></p>
+  {% else %}
+    <h1 class="text-center" style="font-size:15pt">CONSTANCIA DE ESTUDIOS</h1>
+    <p class="mt-4">A quien corresponda:</p>
+    <p style="text-align:justify">Por medio de la presente se hace constar que <strong>{{ alumno.nombre_completo|upper }}</strong>, con matrícula <strong>{{ alumno.matricula }}</strong>{% if alumno.curp %} y CURP {{ alumno.curp }}{% endif %}, es alumno(a) {% if alumno.activo %}regular{% else %}dado(a) de baja{% endif %} de esta institución, inscrito(a) en el grupo <strong>{{ alumno.grupo }}</strong>, turno {{ alumno.grupo.turno|lower }}, durante el ciclo escolar <strong>{{ alumno.grupo.ciclo }}</strong>.</p>
+    {% if t.tipo == "CONSTANCIA_CALIFICACIONES" and b.periodos %}
+      <p>Sus calificaciones publicadas a la fecha son:</p>
+      <table><thead><tr><th>Materia</th>{% for p in b.periodos %}<th>{{ p.nombre }}</th>{% endfor %}<th>Promedio</th></tr></thead>
+        <tbody>{% for m in b.materias %}<tr><td>{{ m.materia }}</td>{% for c in m.celdas %}<td style="text-align:center">{{ c.valor|default:"–" }}</td>{% endfor %}<td style="text-align:center"><strong>{{ m.promedio|default:"–" }}</strong></td></tr>{% endfor %}</tbody></table>
+      <p class="mt-2">Promedio general: <strong>{{ b.promedio_general|default:"–" }}</strong></p>
+    {% endif %}
+    {% if t.detalle %}<p>Se extiende la presente a petición del interesado(a) para: {{ t.detalle }}.</p>{% else %}<p>Se extiende la presente a petición del interesado(a) para los fines que le convengan.</p>{% endif %}
+  {% endif %}
+  <div class="firma"><div class="linea"></div>{{ firma }}<br><span style="font-size:9.5pt">Control escolar</span></div>
+  <p style="font-size:8pt;margin-top:1.2cm;color:#555">Documento generado por el sistema de control escolar. Folio {{ t.folio }}. Sin firma y sello no tiene validez.</p>
+</div>
+{% endblock %}
+{% block scripts %}<script nonce="{{ CSP_NONCE }}">document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>{% endblock %}

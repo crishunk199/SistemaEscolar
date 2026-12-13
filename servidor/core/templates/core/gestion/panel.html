@@ -1,0 +1,86 @@
+{% extends "core/base.html" %}
+{% block titulo %}Panel · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<div class="cabeza-persona">
+  <div class="avatar-upn">{{ user.first_name|first|default:"A" }}{{ user.last_name|first }}</div>
+  <div class="me-auto min-w-0"><h1>Panel</h1>
+    <div class="d-flex flex-wrap gap-1 mt-1">{% for r in roles %}<span class="chip-rol"><i class="bi bi-person-badge"></i>{{ r }}</span>{% endfor %}</div></div>
+</div>
+
+{% if bitacora_ok and not bitacora_ok.0 %}<div class="alert alert-danger"><i class="bi bi-exclamation-octagon me-2"></i><strong>La bitácora fue alterada</strong> (evento {{ bitacora_ok.2 }}). Revisa la base de datos y tus respaldos.</div>{% endif %}
+
+{% if not ciclo %}
+  <div class="alert alert-warning d-flex gap-2"><i class="bi bi-exclamation-triangle-fill"></i><div>No hay ciclo escolar activo.{% if ES_ROOT %} Créalo en <a href="/administracion/core/cicloescolar/add/">Configuración técnica → Ciclos escolares</a> con sus periodos.{% else %} Pide al administrador general que lo cree.{% endif %}</div></div>
+{% else %}
+<div class="row g-3 mb-4">
+  {% for etiqueta, valor, icono in cifras %}
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100 d-flex justify-content-between align-items-start">
+    <div class="min-w-0"><div class="small text-body-secondary">{{ etiqueta }}</div><div class="cifra {% if forloop.first %}fs-4{% endif %}">{{ valor }}</div></div><div class="icono"><i class="bi {{ icono }}"></i></div></div></div>
+  {% endfor %}
+</div>
+
+{% if bandeja %}
+<h2 class="h5"><i class="bi bi-inbox me-2"></i>Tu bandeja</h2>
+<div class="row g-2 mb-4">
+  {% for titulo, n, url, icono in bandeja %}
+  <div class="col-md-6 col-xl-4"><a class="tarea {% if n %}{% else %}ok{% endif %} h-100" href="{{ url }}">
+    <div class="icono"><i class="bi {{ icono }}"></i></div>
+    <div class="cuerpo"><div class="titulo">{{ titulo }}</div><div class="small text-body-secondary">{% if n %}Atender{% else %}Al día{% endif %}</div></div>
+    <div class="fs-3 fw-bold">{{ n }}</div></a></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if P.ver_seguimiento %}
+<h2 class="h5"><i class="bi bi-bar-chart me-2"></i>Avance por periodo</h2>
+<div class="row g-3 mb-4">
+{% for a in avance %}
+  <div class="col-md-6 col-xl-4"><div class="card h-100 shadow-sm"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-start mb-2">
+      <h3 class="h6 mb-0">{{ a.periodo.nombre }}</h3>
+      <div class="d-flex gap-1 flex-wrap justify-content-end">
+        <span class="etiqueta {% if a.periodo.captura_abierta %}ok{% else %}cerrada{% endif %}">{% if a.periodo.captura_abierta %}Captura abierta{% else %}Captura cerrada{% endif %}</span>
+        <span class="etiqueta {% if not a.periodo.publicado %}cerrada{% endif %}">{% if a.periodo.publicado %}Publicado{% else %}Sin publicar{% endif %}</span>
+      </div>
+    </div>
+    <div class="progress mb-1" role="progressbar" aria-valuenow="{{ a.pct }}" aria-valuemin="0" aria-valuemax="100" style="height:10px">
+      <div class="progress-bar" style="width:{{ a.pct }}%;background:var(--upn-acento)"></div></div>
+    <div class="d-flex justify-content-between small text-body-secondary mb-3"><span>{{ a.capturadas }} / {{ a.esperadas }} capturadas</span><span>Promedio {{ a.promedio|default:"–" }}</span></div>
+    <a class="btn btn-sm btn-primary" href="{% url 'seguimiento' a.periodo.id %}"><i class="bi bi-clipboard-check me-1"></i>Enterados y actas</a>
+    {% if P.gestionar_periodos %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'gestion_periodos' %}"><i class="bi bi-sliders me-1"></i>Configurar</a>{% endif %}
+  </div></div></div>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if grupos %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h2 class="h5 m-0 me-auto"><i class="bi bi-diagram-3 me-2"></i>Grupos</h2>
+  <div class="input-group input-group-sm" style="max-width:260px"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" placeholder="Filtrar grupos" data-filtrar="#tabla-grupos" aria-label="Filtrar grupos"></div>
+</div>
+<div class="tabla-scroll mb-4"><table id="tabla-grupos">
+  <thead><tr><th>Grupo</th><th>Turno</th><th class="num">Alumnos</th><th class="text-end">Acciones</th></tr></thead>
+  <tbody>{% for g in grupos %}
+    <tr><td class="fw-semibold">{{ g }}</td><td>{{ g.turno }}</td><td class="num">{{ g.n }}</td>
+      <td class="text-end"><div class="d-flex flex-wrap gap-1 justify-content-end">
+        {% if P.gestionar_alumnos %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'gestion_alumnos' %}?grupo={{ g.id }}"><i class="bi bi-people me-1"></i>Alumnos</a>{% endif %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'boletas_grupo' g.id %}?todo=1" target="_blank"><i class="bi bi-printer me-1"></i>Boletas</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'exportar_grupo' g.id %}"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a></div></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endif %}
+
+<h2 class="h5"><i class="bi bi-tools me-2"></i>Herramientas de tu rol</h2>
+<div class="row g-3">
+  {% for url, titulo, desc, icono in herramientas %}
+  <div class="col-sm-6 col-lg-4"><a class="card h-100 shadow-sm text-decoration-none" href="{{ url }}"><div class="card-body d-flex gap-3">
+    <div class="tarjeta-cifra p-0 border-0 shadow-none bg-transparent"><div class="icono"><i class="bi {{ icono }}"></i></div></div>
+    <div><div class="fw-semibold text-body">{{ titulo }}</div><div class="small text-body-secondary">{{ desc }}</div></div></div></a></div>
+  {% endfor %}
+  {% if ES_ROOT %}<div class="col-sm-6 col-lg-4"><a class="card h-100 shadow-sm text-decoration-none" href="/administracion/"><div class="card-body d-flex gap-3">
+    <div class="tarjeta-cifra p-0 border-0 shadow-none bg-transparent"><div class="icono"><i class="bi bi-gear"></i></div></div>
+    <div><div class="fw-semibold text-body">Configuración técnica</div><div class="small text-body-secondary">Ciclos, grupos, materias y datos en bruto</div></div></div></a></div>{% endif %}
+</div>
+{% endblock %}

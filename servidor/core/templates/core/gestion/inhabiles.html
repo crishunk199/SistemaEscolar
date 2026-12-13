@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}
+{% block titulo %}Días inhábiles · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Días inhábiles" %}
+<h1>Días inhábiles</h1>
+<p class="text-body-secondary">No cuentan para los plazos de enterado y revisión, y en ellos no se agendan citas.</p>
+<form method="post" class="d-flex flex-wrap gap-2 mb-4">{% csrf_token %}
+  <input type="date" class="form-control" style="max-width:190px" name="fecha" required aria-label="Fecha">
+  <input class="form-control" style="max-width:320px" name="motivo" placeholder="Motivo (ej. Día de muertos)" maxlength="120" aria-label="Motivo">
+  <button class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Agregar</button>
+</form>
+<div class="row g-4">
+  <div class="col-md-7"><h2 class="h5 mt-0">Próximos</h2>
+    <div class="tabla-scroll"><table><thead><tr><th>Fecha</th><th>Motivo</th><th></th></tr></thead><tbody>
+    {% for d in proximos %}<tr><td>{{ d.fecha|date:"D d/m/Y" }}</td><td>{{ d.motivo }}</td><td class="text-end"><form method="post">{% csrf_token %}<input type="hidden" name="borrar" value="{{ d.id }}"><button class="btn btn-sm btn-link text-danger" aria-label="Quitar"><i class="bi bi-trash"></i></button></form></td></tr>
+    {% empty %}<tr><td colspan="3" class="text-body-secondary text-center py-3">Sin días próximos.</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-md-5"><h2 class="h5 mt-0">Recientes</h2><ul class="small text-body-secondary">{% for d in pasados %}<li>{{ d.fecha|date:"d/m/Y" }} · {{ d.motivo }}</li>{% empty %}<li>—</li>{% endfor %}</ul></div>
+</div>
+{% endblock %}

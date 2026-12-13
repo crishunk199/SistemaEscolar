@@ -1,12 +1,14 @@
 {% extends "core/base.html" %}
 {% block contenido %}
-<p><a href="{% url 'maestro_inicio' %}">← Mis materias</a></p>
+{% include "core/maestro/_subnav.html" %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'maestro_aclaraciones' %}">Aclaraciones</a></li><li class="breadcrumb-item active">Revisión de {{ cal.alumno }}</li></ol></nav>
 <h1>Solicitud de revisión</h1>
 <div class="tarjeta">
   <p><strong>{{ cal.alumno.nombre_completo }}</strong> ({{ cal.alumno.matricula }}) · {{ cal.asignacion.materia }} {{ cal.asignacion.grupo }} · {{ cal.periodo.nombre }}</p>
   <p>Calificación actual: <strong class="cifra" style="font-size:1.4rem">{{ cal.valor }}</strong> (versión {{ cal.version }})</p>
   <p><em>Motivo del alumno:</em><br>{{ sol.motivo|linebreaksbr }}</p>
   <p class="sutil">Solicitada el {{ sol.creada|date:"d/m/Y H:i" }} · Responde antes del {{ sol.vence_respuesta|date:"d/m/Y" }}</p>
+  {% if sol.estado == "ABIERTA" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'maestro_citar' %}?revision={{ sol.id }}"><i class="bi bi-calendar-plus me-1"></i>Citar al alumno antes de responder</a>{% endif %}
 </div>
 {% if sol.estado == "ABIERTA" %}
 <div class="tarjeta" style="max-width:560px">

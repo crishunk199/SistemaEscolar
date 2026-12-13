@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}
+{% block titulo %}Avisos · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Avisos" %}
+<h1>Avisos para alumnos</h1>
+<div class="row g-4">
+  <div class="col-lg-5"><form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+    <label class="form-label" for="titulo">Título</label><input class="form-control mb-2" id="titulo" name="titulo" maxlength="120" required>
+    <label class="form-label" for="texto">Texto</label><textarea class="form-control mb-2" id="texto" name="texto" rows="5" maxlength="3000" required></textarea>
+    <label class="form-label" for="grupo">¿Para quién?</label><select class="form-select" id="grupo" name="grupo"><option value="">Toda la escuela</option>{% for g in grupos %}<option value="{{ g.id }}">Solo {{ g }} {{ g.turno }}</option>{% endfor %}</select>
+  </div><div class="card-footer text-end"><button class="btn btn-primary"><i class="bi bi-megaphone me-1"></i>Publicar</button></div></form></div>
+  <div class="col-lg-7">
+    {% for a in avisos %}
+    <div class="card shadow-sm mb-2 {% if not a.visible %}opacity-50{% endif %}"><div class="card-body py-2">
+      <div class="d-flex gap-2"><div class="me-auto"><strong>{{ a.titulo }}</strong> <span class="small text-body-secondary">· {{ a.publicado|date:"d/m/Y" }} · {{ a.grupo|default:"toda la escuela" }}{% if not a.visible %} · retirado{% endif %}</span>
+        <div class="small">{{ a.texto|truncatechars:200 }}</div></div>
+        {% if a.visible %}<form method="post">{% csrf_token %}<input type="hidden" name="ocultar" value="{{ a.id }}"><button class="btn btn-sm btn-link text-danger">Retirar</button></form>{% endif %}</div>
+    </div></div>
+    {% empty %}<p class="text-body-secondary">Sin avisos.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}
