@@ -183,3 +183,14 @@ class TramiteAdmin(admin.ModelAdmin):
     list_display = ["folio", "alumno", "tipo", "estado", "creado"]
     list_filter = ["estado", "tipo"]
     search_fields = ["folio", "alumno__matricula"]
+
+
+from .models import EvaluacionDocente  # noqa: E402
+
+
+@admin.register(EvaluacionDocente)
+class EvaluacionAdmin(admin.ModelAdmin):
+    # Solo la campaña. Participaciones y contadores no se exponen aquí: se consultan en el Panel, que oculta
+    # las materias con pocas respuestas.
+    list_display = ["nombre", "ciclo", "abre", "cierra", "minimo_respuestas"]
+    exclude = ["preguntas"]

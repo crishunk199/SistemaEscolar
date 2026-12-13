@@ -27,9 +27,9 @@ ROLES = [
     (COORDINACION, "Coordinación académica"),
 ]
 DESCRIPCION = {
-    DIRECCION: "Consulta indicadores, seguimiento y bitácora; publica avisos.",
+    DIRECCION: "Consulta indicadores, seguimiento, bitácora y resultados de la evaluación docente; publica avisos.",
     CONTROL_ESCOLAR: "Alumnos, publicación de calificaciones, actas, trámites, calendario y contraseñas.",
-    COORDINACION: "Docentes, asignación de materias, revisiones escaladas y citas de aclaración.",
+    COORDINACION: "Docentes, asignación de materias, revisiones escaladas, citas y evaluación docente.",
 }
 
 # capacidad -> roles que la tienen (el administrador general las tiene todas)
@@ -55,6 +55,9 @@ CAPACIDADES = {
     "gestionar_asignaciones": {COORDINACION},
     "resolver_escaladas": {COORDINACION},
     "supervisar_citas": {COORDINACION},
+    "gestionar_evaluacion": {COORDINACION},
+    # resultados de la evaluación docente: nunca los ve el docente evaluado
+    "ver_evaluacion": {DIRECCION, COORDINACION},
     # solo el administrador general
     "gestionar_personal": set(),
     "configurar_sistema": set(),

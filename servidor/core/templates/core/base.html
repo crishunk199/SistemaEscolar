@@ -54,6 +54,7 @@
                 <li><a class="dropdown-item" href="{% url 'nuevo_maestro' %}"><i class="bi bi-person-badge me-2"></i>Docentes</a></li>{% endif %}
               {% if P.gestionar_asignaciones %}<li><a class="dropdown-item" href="{% url 'gestion_asignaciones' %}"><i class="bi bi-diagram-3 me-2"></i>Asignación de materias</a></li>{% endif %}
               {% if P.resolver_escaladas or P.supervisar_citas %}<li><a class="dropdown-item" href="{% url 'gestion_revisiones' %}"><i class="bi bi-chat-square-text me-2"></i>Revisiones y citas</a></li>{% endif %}
+              {% if P.ver_evaluacion %}<li><a class="dropdown-item" href="{% url 'gestion_evaluaciones' %}"><i class="bi bi-clipboard2-pulse me-2"></i>Evaluación docente</a></li>{% endif %}
               <li><hr class="dropdown-divider"></li>
               {% if P.publicar_avisos %}<li><a class="dropdown-item" href="{% url 'gestion_avisos' %}"><i class="bi bi-megaphone me-2"></i>Avisos</a></li>{% endif %}
               {% if P.ver_bitacora %}<li><a class="dropdown-item" href="{% url 'gestion_bitacora' %}"><i class="bi bi-shield-check me-2"></i>Bitácora</a></li>{% endif %}
@@ -72,6 +73,7 @@
           <li class="nav-item"><a class="nav-link {% if '/historial' in request.path %}active{% endif %}" href="{% url 'alumno_historial' %}"><i class="bi bi-clock-history me-1"></i>Historial</a></li>
           <li class="nav-item"><a class="nav-link {% if '/tramites' in request.path %}active{% endif %}" href="{% url 'alumno_tramites' %}"><i class="bi bi-file-earmark-text me-1"></i>Trámites</a></li>
           <li class="nav-item"><a class="nav-link {% if '/citas' in request.path %}active{% endif %}" href="{% url 'alumno_citas' %}"><i class="bi bi-calendar-event me-1"></i>Citas</a></li>
+          {% if EVAL_ABIERTA %}<li class="nav-item"><a class="nav-link {% if '/evaluacion' in request.path %}active{% endif %}" href="{% url 'alumno_evaluacion' %}"><i class="bi bi-clipboard2-check me-1"></i>Evaluación{% if EVAL_FALTAN %} <span class="badge rounded-pill text-bg-warning">{{ EVAL_FALTAN }}</span>{% endif %}</a></li>{% endif %}
         {% endif %}
         <li class="nav-item dropdown">
           <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">

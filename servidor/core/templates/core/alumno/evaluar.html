@@ -1,0 +1,31 @@
+{% extends "core/base.html" %}
+{% block titulo %}Evaluar a {{ asig.maestro }} · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{% url 'alumno_evaluacion' %}">Evaluación docente</a></li><li class="breadcrumb-item active">{{ asig.materia }}</li></ol></nav>
+<h1 class="mb-1">{{ asig.maestro }}</h1>
+<p class="text-body-secondary">{{ asig.materia }} · {{ asig.grupo }} · {{ ev.nombre }}</p>
+<div class="alert bg-marca-suave border-0 small"><i class="bi bi-incognito me-1"></i>Anónima. Contesta pensando en todo el semestre. 1 = totalmente en desacuerdo · 5 = totalmente de acuerdo.</div>
+
+<form method="post" class="needs-validation" novalidate>{% csrf_token %}
+  {% for p in ev.preguntas %}
+  <fieldset class="card shadow-sm mb-2"><div class="card-body py-3">
+    <legend class="fs-6 mb-2"><span class="small text-body-secondary d-block">{{ forloop.counter }}. {{ p.dimension }}</span><strong>{{ p.texto }}</strong></legend>
+    <div class="espacios" role="radiogroup">
+      {% for v, etiqueta in escala %}
+      <span class="espacio"><input type="radio" class="btn-check" name="{{ p.id }}" id="{{ p.id }}-{{ v }}" value="{{ v }}" required>
+        <label for="{{ p.id }}-{{ v }}" title="{{ etiqueta }}" style="min-width:3rem;text-align:center">{{ v }}</label></span>
+      {% endfor %}
+      <span class="small text-body-secondary align-self-center ms-1 d-none d-sm-inline">desacuerdo ← → acuerdo</span>
+    </div>
+  </div></fieldset>
+  {% endfor %}
+  <div class="card shadow-sm mb-3"><div class="card-body">
+    <label class="form-label fw-semibold" for="comentario">Comentario para mejorar <span class="small fw-normal text-body-secondary">(opcional; evita poner tu nombre o detalles que te identifiquen)</span></label>
+    <textarea class="form-control" id="comentario" name="comentario" rows="3" maxlength="800"></textarea>
+  </div></div>
+  <div class="barra-guardar d-flex justify-content-end gap-2 py-3">
+    <a class="btn btn-outline-secondary" href="{% url 'alumno_evaluacion' %}">Cancelar</a>
+    <button class="btn btn-primary px-4"><i class="bi bi-send me-2"></i>Enviar evaluación</button>
+  </div>
+</form>
+{% endblock %}

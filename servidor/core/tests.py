@@ -674,3 +674,105 @@ class PruebasRolesYModulos(TestCase):
     def test_alumno_no_ve_tramites_ni_citas_ajenas(self):
         Tramite.objects.create(alumno=Alumno.objects.get(matricula="26004"), tipo="KARDEX", detalle="secreto de 26004")
         self.assertNotContains(self.entrar("26003").get("/alumno/tramites/"), "secreto de 26004")
+
+
+# ====================================================================== evaluación docente anónima
+from .models import EvaluacionDocente, ParticipacionEvaluacion, ResultadoEvaluacion  # noqa: E402
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class PruebasEvaluacionDocente(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def setUp(self):
+        cache.clear()
+        self.abierta = EvaluacionDocente.objects.get(nombre__contains="fin de semestre")
+        self.cerrada = EvaluacionDocente.objects.get(nombre__contains="cerrado")
+
+    def entrar(self, u):
+        c = Client()
+        clave = "alumno123" if u.isdigit() else ("maestro123" if "." in u else ("admin123" if u == "admin" else "personal123"))
+        self.assertTrue(c.login(username=u, password=clave))
+        return c
+
+    def respuestas(self, v=4):
+        return {p["id"]: v for p in self.abierta.preguntas}
+
+    def test_alumno_evalua_una_vez_y_no_queda_ligado(self):
+        al = Alumno.objects.get(matricula="26003")
+        asig = Asignacion.objects.filter(grupo=al.grupo).first()
+        c = self.entrar("26003")
+        r = c.post(f"/alumno/evaluacion/{self.abierta.id}/{asig.id}/", {**self.respuestas(2), "comentario": "Muy rápido"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(ParticipacionEvaluacion.objects.filter(evaluacion=self.abierta, alumno=al, asignacion=asig).exists())
+        res = ResultadoEvaluacion.objects.get(evaluacion=self.abierta, asignacion=asig)
+        self.assertEqual(res.respuestas, 1)
+        self.assertEqual(res.conteos["general"], [0, 1, 0, 0, 0])
+        # ningún campo del resultado guarda al alumno, su usuario o su matrícula
+        campos = {f.name for f in ResultadoEvaluacion._meta.get_fields()}
+        self.assertFalse(campos & {"alumno", "usuario", "creado", "fecha"})
+        self.assertNotIn("26003", json.dumps([res.conteos, res.comentarios, res.huellas]))
+        # ni la participación guarda respuestas
+        self.assertFalse({f.name for f in ParticipacionEvaluacion._meta.get_fields()} & {"respuestas", "conteos", "comentario"})
+        # segunda vez: no cuenta
+        c.post(f"/alumno/evaluacion/{self.abierta.id}/{asig.id}/", self.respuestas(5))
+        res.refresh_from_db()
+        self.assertEqual(res.respuestas, 1)
+        # el comprobante funciona y solo dice la materia
+        clave = c.session["comprobantes_evaluacion"][-1]["clave"]
+        from .evaluacion import verificar_comprobante
+        self.assertEqual(verificar_comprobante(self.abierta, clave), asig)
+
+    def test_respuesta_incompleta_o_fuera_de_escala(self):
+        al = Alumno.objects.get(matricula="26004")
+        asig = Asignacion.objects.filter(grupo=al.grupo).first()
+        c = self.entrar("26004")
+        incompletas = self.respuestas()
+        incompletas.pop("general")
+        c.post(f"/alumno/evaluacion/{self.abierta.id}/{asig.id}/", incompletas)
+        c.post(f"/alumno/evaluacion/{self.abierta.id}/{asig.id}/", self.respuestas(9))
+        self.assertFalse(ParticipacionEvaluacion.objects.filter(evaluacion=self.abierta, alumno=al).exists())
+
+    def test_no_evalua_docentes_de_otro_grupo_ni_evaluacion_cerrada(self):
+        al = Alumno.objects.get(matricula="26003")
+        ajena = Asignacion.objects.filter(grupo__ciclo__activo=True).exclude(grupo=al.grupo).first()
+        c = self.entrar("26003")
+        self.assertEqual(c.post(f"/alumno/evaluacion/{self.abierta.id}/{ajena.id}/", self.respuestas()).status_code, 404)
+        propia = Asignacion.objects.filter(grupo=al.grupo).last()
+        self.assertEqual(c.post(f"/alumno/evaluacion/{self.cerrada.id}/{propia.id}/", self.respuestas()).status_code, 404)
+
+    def test_docente_no_ve_resultados(self):
+        c = self.entrar("mtra.lopez")
+        for url in ["/panel/evaluacion-docente/", f"/panel/evaluacion-docente/{self.cerrada.id}/",
+                    f"/panel/evaluacion-docente/{self.cerrada.id}/exportar/"]:
+            self.assertEqual(c.get(url).status_code, 403, url)
+
+    def test_quien_ve_y_quien_abre(self):
+        r = self.entrar("direccion").get(f"/panel/evaluacion-docente/{self.cerrada.id}/")
+        self.assertTrue(r.context["ver"])
+        self.assertContains(r, "Rosa López Cruz")
+        self.assertEqual(self.entrar("control").get("/panel/evaluacion-docente/").status_code, 403)
+        # dirección consulta pero no abre evaluaciones
+        r = self.entrar("direccion").post("/panel/evaluacion-docente/", {"nombre": "x", "ciclo": self.abierta.ciclo_id,
+                                                                          "abre": "2026-01-01T08:00", "cierra": "2026-01-10T08:00"})
+        self.assertEqual(r.status_code, 403)
+        self.entrar("coordinacion").post("/panel/evaluacion-docente/", {
+            "nombre": "Semestre 2027-1", "ciclo": self.abierta.ciclo_id, "abre": "2027-01-10T08:00", "cierra": "2027-01-24T23:59"})
+        self.assertTrue(EvaluacionDocente.objects.filter(nombre="Semestre 2027-1").exists())
+
+    def test_resultados_ocultos_mientras_esta_abierta_y_con_pocas_respuestas(self):
+        r = self.entrar("direccion").get(f"/panel/evaluacion-docente/{self.abierta.id}/")
+        self.assertFalse(r.context["ver"])
+        self.cerrada.minimo_respuestas = 9  # la demo tiene 8 por materia
+        self.cerrada.save()
+        r = self.entrar("direccion").get(f"/panel/evaluacion-docente/{self.cerrada.id}/")
+        self.assertTrue(all(not m["visible"] for d in r.context["d"]["docentes"] for m in d["materias"]))
+        self.assertNotContains(r, "Excelente trato")
+
+    def test_coordinador_que_tambien_es_docente_no_ve_lo_suyo(self):
+        RolPersonal.objects.create(usuario=User.objects.get(username="mtra.lopez"), rol="coordinacion")
+        r = self.entrar("mtra.lopez").get(f"/panel/evaluacion-docente/{self.cerrada.id}/")
+        self.assertNotIn("Rosa López Cruz", [str(d["maestro"]) for d in r.context["d"]["docentes"]])
+        self.assertIn("Pedro Reyes Santiago", [str(d["maestro"]) for d in r.context["d"]["docentes"]])

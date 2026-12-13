@@ -112,9 +112,9 @@ como en openSIS, Gibbon u OpenEduCat). Una cuenta puede tener varios roles; por 
 | Rol | Qué hace |
 |---|---|
 | **Administrador general** | Todo. Es el único que da de alta al personal y le asigna roles (**Gestión → Personal y roles**), y el único que entra a la configuración técnica (`/administracion/`). |
-| **Dirección** | Consulta el panel, el avance, los enterados y las actas, y la bitácora. Publica avisos. |
+| **Dirección** | Consulta el panel, el avance, los enterados y las actas, la bitácora y los **resultados de la evaluación docente**. Publica avisos. |
 | **Control escolar** | Alumnos (alta, importación, ficha, bajas), periodos (abrir y cerrar captura, publicar), enterados presenciales, cierre de actas, rectificaciones, **trámites** (constancias y kárdex ya llenos, tamaño carta), días inhábiles y contraseñas de alumnos y docentes. |
-| **Coordinación académica** | Docentes, **asignación de materias**, revisiones escaladas, docentes que no respondieron a tiempo y citas de aclaración. |
+| **Coordinación académica** | Docentes, **asignación de materias**, revisiones escaladas, docentes que no respondieron a tiempo, citas de aclaración y **evaluación docente** (la abre y ve resultados). |
 | **Docente** | Sus materias: captura en pantalla, **por Excel** o con el programa; **aclaraciones y citas** con su horario de atención. |
 | **Alumno** | Inicio con lo que tiene pendiente, calificaciones, **historial académico** de todos sus ciclos, **trámites** y **citas** con sus docentes. |
 
@@ -130,6 +130,22 @@ Orden del ciclo:
 6. Los alumnos dan su enterado o piden revisión. El docente responde en **Aclaraciones**, y puede **citar** al alumno.
    Los alumnos también pueden **agendar** una cita en el horario de atención que el docente publica en **Mi horario**.
 7. **Control escolar → Enterados y actas:** cierra las actas. Imprime boletas o exporta a Excel desde el Panel.
+
+## Evaluación docente (fin de semestre, anónima)
+
+**Coordinación → Evaluación docente:** programa la evaluación con fecha de apertura y cierre. Mientras está abierta,
+cada alumno ve en su inicio «Evalúa a tus docentes» y contesta 10 preguntas (escala 1 a 5) por cada docente que le dio
+clase, más un comentario opcional.
+
+Cómo se protege el anonimato:
+
+- Se guardan **dos cosas separadas que no se pueden cruzar**: *quién ya evaluó qué materia* (para que lo haga una sola vez
+  y medir la participación) y *contadores* por pregunta («8 alumnos marcaron 5, 2 marcaron 4…»). **No existe ningún
+  registro con la respuesta de un alumno**, ni siquiera en la base de datos. Los comentarios se guardan en orden al azar.
+- El alumno recibe un **comprobante** (ej. `4F2A-9C01-B7E3`). El sistema solo guarda su huella: con él coordinación puede
+  confirmar que su evaluación se contó, pero nadie puede saber qué contestó.
+- **El docente no ve nada.** Dirección y coordinación ven resultados solo cuando la evaluación **cierra**, y solo de
+  materias con un mínimo de respuestas (5 por defecto). Si un coordinador también da clases, no ve su propia evaluación.
 
 ## Enterado del alumno y revisión de calificaciones (uso universitario)
 

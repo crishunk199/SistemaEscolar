@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+{% block titulo %}Evaluación docente · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/alumno/_subnav.html" %}
+<h1>Evaluación docente</h1>
+<div class="alert bg-marca-suave border-0 d-flex gap-3 align-items-start">
+  <i class="bi bi-incognito fs-3 text-marca"></i>
+  <div><strong>Tu evaluación es anónima.</strong> El sistema solo anota que ya evaluaste a cada docente (para que lo hagas una vez);
+    tus respuestas se suman a las de tus compañeros sin tu nombre. Tus docentes <strong>no ven</strong> resultados; coordinación y dirección
+    solo ven promedios de grupos con suficientes respuestas.</div>
+</div>
+
+{% for a in abiertas %}
+<section class="mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h2 class="h5 m-0 me-auto">{{ a.ev.nombre }}</h2>
+    <span class="small text-body-secondary"><i class="bi bi-calendar-x me-1"></i>Cierra el {{ a.ev.cierra|date:"j \d\e F, H:i" }}</span>
+  </div>
+  <div class="materias-grid">
+    {% for m in a.materias %}
+    {% if m.hecha %}
+      <div class="materia-card" style="opacity:.75">
+        <div class="nombre">{{ m.asignacion.materia }}</div><div class="docente">{{ m.asignacion.maestro }}</div>
+        <div class="pie"><span>Gracias</span><span class="etiqueta ok"><i class="bi bi-check2"></i> Evaluado</span></div>
+      </div>
+    {% else %}
+      <a class="materia-card" href="{% url 'alumno_evaluar' a.ev.id m.asignacion.id %}">
+        <div class="nombre">{{ m.asignacion.materia }}</div><div class="docente">{{ m.asignacion.maestro }}</div>
+        <div class="pie"><span>10 preguntas · 3 min</span><span class="etiqueta pendiente">Evaluar</span></div>
+      </a>
+    {% endif %}
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+  <div class="text-center py-5 text-body-secondary"><i class="bi bi-clipboard2-check display-5 d-block mb-3"></i>No hay una evaluación docente abierta. Se abre al final de cada semestre.</div>
+{% endfor %}
+
+{% if comprobantes %}
+<details class="mt-3"><summary class="fw-semibold">Mis comprobantes</summary>
+  <p class="small text-body-secondary mt-2 mb-2">Guárdalos si quieres. Con uno de ellos coordinación puede confirmar que tu evaluación se contó, sin ver lo que contestaste. El sistema no los guarda: solo están en esta sesión.</p>
+  <ul class="list-unstyled small">{% for c in comprobantes %}<li><code>{{ c.clave }}</code> · {{ c.materia }} · {{ c.docente }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

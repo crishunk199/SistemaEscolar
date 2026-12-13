@@ -64,8 +64,11 @@ def inicio(request):
     aprobadas = sum(1 for m in materias if m["promedio"] is not None and m["promedio"] >= 6)
     riesgo = [m for m in materias if m["riesgo"]]
 
+    from .evaluacion import pendientes_de
+    eval_abierta, eval_faltan = pendientes_de(alumno)
     ahora = timezone.now()
     return render(request, "core/alumno/inicio.html", {
+        "eval_abierta": eval_abierta, "eval_faltan": eval_faltan,
         "alumno": alumno,
         "b": b,
         "materias": materias,
@@ -233,3 +236,50 @@ def agendar(request, maestro_id):
         "materias": _visibles(alumno).filter(asignacion__maestro=maestro).order_by("asignacion__materia__nombre", "periodo__orden"),
     })
 
+
+
+# ---------------------------------------------------------------- evaluación docente
+
+@login_required
+def evaluacion(request):
+    from . import evaluacion as ev
+    alumno = _alumno(request)
+    abiertas = []
+    for e in ev.evaluaciones_abiertas():
+        materias = ev.materias_a_evaluar(alumno, e)
+        if materias:
+            abiertas.append({"ev": e, "materias": materias, "faltan": sum(1 for m in materias if not m["hecha"])})
+    return render(request, "core/alumno/evaluacion.html", {
+        "alumno": alumno, "abiertas": abiertas,
+        "comprobantes": request.session.get("comprobantes_evaluacion", []),
+    })
+
+
+@login_required
+def evaluar(request, evaluacion_id, asignacion_id):
+    from . import evaluacion as ev
+    alumno = _alumno(request)
+    e = get_object_or_404(ev.evaluaciones_abiertas(), pk=evaluacion_id)
+    materia = next((m for m in ev.materias_a_evaluar(alumno, e) if m["asignacion"].id == asignacion_id), None)
+    if not materia:
+        raise Http404
+    if materia["hecha"]:
+        messages.info(request, "Ya evaluaste esta materia.")
+        return redirect("alumno_evaluacion")
+    if request.method == "POST":
+        try:
+            comprobante = ev.registrar(e, alumno, materia["asignacion"],
+                                       {p["id"]: request.POST.get(p["id"]) for p in e.preguntas},
+                                       request.POST.get("comentario", ""))
+            # el comprobante solo vive en la sesión del alumno: el sistema guarda únicamente su huella
+            guardados = request.session.get("comprobantes_evaluacion", [])
+            guardados.append({"materia": str(materia["asignacion"].materia), "docente": str(materia["asignacion"].maestro),
+                              "clave": comprobante})
+            request.session["comprobantes_evaluacion"] = guardados[-20:]
+            messages.success(request, f"¡Gracias! Tu evaluación es anónima. Comprobante: {comprobante}")
+            return redirect("alumno_evaluacion")
+        except ev.ErrorEvaluacion as err:
+            messages.error(request, str(err))
+    return render(request, "core/alumno/evaluar.html", {
+        "alumno": alumno, "ev": e, "asig": materia["asignacion"], "escala": ev.ESCALA,
+    })

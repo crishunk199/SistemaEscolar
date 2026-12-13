@@ -5,5 +5,6 @@
   <a href="{% url 'alumno_historial' %}" class="{% if n == 'alumno_historial' %}active{% endif %}"><i class="bi bi-clock-history"></i>Historial</a>
   <a href="{% url 'alumno_tramites' %}" class="{% if n == 'alumno_tramites' %}active{% endif %}"><i class="bi bi-file-earmark-text"></i>Trámites</a>
   <a href="{% url 'alumno_citas' %}" class="{% if n == 'alumno_citas' or n == 'alumno_agendar' %}active{% endif %}"><i class="bi bi-calendar-event"></i>Citas</a>
+  {% if EVAL_ABIERTA %}<a href="{% url 'alumno_evaluacion' %}" class="{% if n == 'alumno_evaluacion' or n == 'alumno_evaluar' %}active{% endif %}"><i class="bi bi-clipboard2-check"></i>Evaluación{% if EVAL_FALTAN %} <span class="badge rounded-pill text-bg-warning">{{ EVAL_FALTAN }}</span>{% endif %}</a>{% endif %}
 </nav>
 {% endwith %}

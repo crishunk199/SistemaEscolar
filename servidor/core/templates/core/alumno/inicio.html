@@ -33,6 +33,13 @@
       </a>
     {% endfor %}
     {% endif %}
+    {% if eval_faltan %}
+      <a class="tarea" href="{% url 'alumno_evaluacion' %}">
+        <div class="icono"><i class="bi bi-clipboard2-check"></i></div>
+        <div class="cuerpo"><div class="titulo">Evalúa a tus docentes ({{ eval_faltan }} pendiente{{ eval_faltan|pluralize }})</div>
+          <div class="small text-body-secondary">Es anónima: tus docentes no sabrán qué contestaste. Cierra el {{ eval_abierta.cierra|date:"d/m/Y" }}.</div></div>
+      </a>
+    {% endif %}
     {% for c in citas %}
       <a class="tarea info" href="{% url 'alumno_citas' %}">
         <div class="icono"><i class="bi bi-calendar-event"></i></div>
@@ -54,7 +61,7 @@
           <div class="small text-body-secondary">{{ c.get_estado_display }}. Te avisaremos por correo.</div></div>
       </a>
     {% endfor %}
-    {% if not pendientes and not citas and not tramites and not en_revision %}
+    {% if not pendientes and not citas and not tramites and not en_revision and not eval_faltan %}
       <div class="al-dia"><i class="bi bi-check2-all fs-3"></i><div>Estás al día.<div class="small fw-normal">No tienes enterados, citas ni trámites pendientes.</div></div></div>
     {% endif %}
 

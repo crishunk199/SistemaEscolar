@@ -55,9 +55,23 @@
 
   /* ---------- 3. Validación de formularios (estilo Bootstrap) ---------- */
   function iniciarValidacion() {
+    document.addEventListener("change", (e) => {
+      const f = e.target.closest && e.target.closest("fieldset.falta");
+      if (f && e.target.type === "radio") f.classList.remove("falta");
+    });
     $$("form.needs-validation").forEach((form) =>
       form.addEventListener("submit", (e) => {
-        if (!form.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+        if (!form.checkValidity()) {
+          e.preventDefault(); e.stopPropagation();
+          // preguntas de opción (radios con forma de botón): marca el bloque sin contestar y lleva la vista ahí
+          $$("fieldset", form).forEach((f) => {
+            const radios = $$("input[type=radio][required]", f);
+            f.classList.toggle("falta", radios.length > 0 && !radios.some((r) => r.checked));
+          });
+          const primero = $(":invalid:not(fieldset)", form);
+          const destino = (primero && primero.closest("fieldset.falta")) || primero;
+          if (destino) destino.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
         form.classList.add("was-validated");
       })
     );

@@ -1,0 +1,42 @@
+{% extends "core/base.html" %}
+{% block titulo %}Evaluación docente · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Evaluación docente" %}
+<h1>Evaluación docente</h1>
+<p class="text-body-secondary">Al final de cada semestre los alumnos evalúan a cada docente que les dio clase. Es anónima: se registra <em>quién</em> ya evaluó, pero las respuestas solo se suman y nunca quedan ligadas al alumno. Los docentes no ven resultados.</p>
+
+<div class="row g-4">
+  {% if P.gestionar_evaluacion %}
+  <div class="col-lg-5">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Abrir una evaluación</h2>
+      <label class="form-label small" for="nombre">Nombre</label>
+      <input class="form-control mb-2" id="nombre" name="nombre" required maxlength="120" value="Evaluación docente · fin de semestre {{ ciclo_actual|default:'' }}">
+      <label class="form-label small" for="ciclo">Ciclo</label>
+      <select class="form-select mb-2" id="ciclo" name="ciclo">{% for c in ciclos %}<option value="{{ c.id }}" {% if c.id == ciclo_actual.id %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label small" for="abre">Abre</label><input type="datetime-local" class="form-control" id="abre" name="abre" value="{{ sugerido_abre }}" required></div>
+        <div class="col-6"><label class="form-label small" for="cierra">Cierra</label><input type="datetime-local" class="form-control" id="cierra" name="cierra" value="{{ sugerido_cierra }}" required></div>
+      </div>
+      <label class="form-label small mt-2" for="minimo">Mínimo de respuestas por materia para mostrar resultados</label>
+      <input type="number" class="form-control" id="minimo" name="minimo" value="5" min="3" max="50" style="max-width:120px">
+      <div class="form-text">Con menos respuestas no se muestran: en un grupo chico el promedio delataría a cada alumno.</div>
+    </div><div class="card-footer text-end"><button class="btn btn-primary"><i class="bi bi-clipboard2-plus me-1"></i>Programar evaluación</button></div></form>
+    <details class="mt-3"><summary class="fw-semibold">Ver el cuestionario (10 preguntas, escala 1 a 5)</summary>
+      <ol class="small mt-2">{% for p in cuestionario %}<li><strong>{{ p.dimension }}.</strong> {{ p.texto }}</li>{% endfor %}</ol>
+      <p class="small text-body-secondary">Más un comentario opcional. Escala: {% for v, n in escala %}{{ v }} = {{ n|lower }}{% if not forloop.last %} · {% endif %}{% endfor %}.</p></details>
+  </div>
+  {% endif %}
+  <div class="{% if P.gestionar_evaluacion %}col-lg-7{% else %}col-12{% endif %}">
+    <h2 class="h5 mt-0">Evaluaciones</h2>
+    {% for e in evaluaciones %}
+      <a class="tarea {% if e.estado == 'cerrada' %}ok{% elif e.estado == 'abierta' %}{% else %}info{% endif %}" href="{% url 'gestion_resultados_evaluacion' e.id %}">
+        <div class="icono"><i class="bi {% if e.estado == 'cerrada' %}bi-bar-chart{% elif e.estado == 'abierta' %}bi-hourglass-split{% else %}bi-calendar-event{% endif %}"></i></div>
+        <div class="cuerpo"><div class="titulo">{{ e.nombre }}</div>
+          <div class="small text-body-secondary">Ciclo {{ e.ciclo }} · {{ e.abre|date:"d/m/Y" }} al {{ e.cierra|date:"d/m/Y" }}</div></div>
+        <span class="etiqueta {% if e.estado == 'cerrada' %}ok{% elif e.estado == 'abierta' %}pendiente{% else %}cerrada{% endif %}">{% if e.estado == 'cerrada' %}Ver resultados{% elif e.estado == 'abierta' %}Abierta{% else %}Programada{% endif %}</span>
+      </a>
+    {% empty %}<p class="text-body-secondary">Todavía no hay evaluaciones.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

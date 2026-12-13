@@ -36,6 +36,8 @@ HERRAMIENTAS = [
      "bi-diagram-3"),
     ("resolver_escaladas", "gestion_revisiones", "Revisiones y citas", "Escaladas, docentes sin responder, citas",
      "bi-chat-square-text"),
+    ("ver_evaluacion", "gestion_evaluaciones", "Evaluación docente", "Abrir al fin del semestre y ver resultados",
+     "bi-clipboard2-pulse"),
     ("publicar_avisos", "gestion_avisos", "Avisos", "Lo ven los alumnos al entrar", "bi-megaphone"),
     ("ver_bitacora", "gestion_bitacora", "Bitácora", "Quién hizo qué y cuándo; integridad", "bi-shield-check"),
     ("gestionar_personal", "gestion_personal", "Personal y roles", "Cuentas administrativas y sus permisos",
@@ -190,7 +192,8 @@ def _matriz_permisos():
         "atender_tramites": "Atender trámites", "gestionar_calendario": "Días inhábiles",
         "restablecer_contrasenas": "Restablecer contraseñas", "gestionar_maestros": "Docentes",
         "gestionar_asignaciones": "Asignar materias", "resolver_escaladas": "Resolver revisiones escaladas",
-        "supervisar_citas": "Supervisar citas", "gestionar_personal": "Personal y roles",
+        "supervisar_citas": "Supervisar citas", "gestionar_evaluacion": "Abrir/cerrar evaluación docente",
+        "ver_evaluacion": "Ver resultados de evaluación docente", "gestionar_personal": "Personal y roles",
         "configurar_sistema": "Configuración técnica",
     }
     return [(etiquetas.get(c, c), [r in roles for r, _ in ROLES]) for c, roles in CAPACIDADES.items()]
@@ -467,3 +470,102 @@ def bitacora(request):
     return render(request, "core/gestion/bitacora.html", {
         "eventos": qs[:300], "integridad": flujo.verificar_bitacora(), "q": request.GET.get("q", "")})
 
+
+
+# ---------------------------------------------------------------- evaluación docente
+
+@requiere("ver_evaluacion", "gestionar_evaluacion")
+def evaluaciones(request):
+    from datetime import datetime
+
+    from . import evaluacion as ev
+    from .models import EvaluacionDocente
+    if request.method == "POST":
+        if not puede(request.user, "gestionar_evaluacion"):
+            raise PermissionDenied
+        try:
+            tz = timezone.get_current_timezone()
+            abre = timezone.make_aware(datetime.fromisoformat(request.POST.get("abre", "")), tz)
+            cierra = timezone.make_aware(datetime.fromisoformat(request.POST.get("cierra", "")), tz)
+            ciclo = get_object_or_404(CicloEscolar, pk=request.POST.get("ciclo"))
+            nombre = request.POST.get("nombre", "").strip()[:120]
+            minimo = max(3, min(int(request.POST.get("minimo") or 5), 50))
+            if not nombre or cierra <= abre:
+                raise ValueError
+            e = EvaluacionDocente.objects.create(nombre=nombre, ciclo=ciclo, abre=abre, cierra=cierra,
+                                                 preguntas=ev.CUESTIONARIO, minimo_respuestas=minimo,
+                                                 creada_por=request.user)
+            registrar_evento(request.user, "evaluacion_crear", f"evaluacion:{e.id}", {"nombre": nombre})
+            messages.success(request, f"«{nombre}» programada: los alumnos la verán del {abre:%d/%m} al {cierra:%d/%m}.")
+        except (ValueError, TypeError):
+            messages.error(request, "Revisa el nombre y las fechas (el cierre debe ser después de la apertura).")
+        return redirect("gestion_evaluaciones")
+    hoy = timezone.localtime()
+    return render(request, "core/gestion/evaluaciones.html", {
+        "evaluaciones": EvaluacionDocente.objects.select_related("ciclo"),
+        "ciclos": CicloEscolar.objects.all(), "ciclo_actual": CicloEscolar.actual(),
+        "sugerido_abre": hoy.strftime("%Y-%m-%dT08:00"),
+        "sugerido_cierra": (hoy + timedelta(days=14)).strftime("%Y-%m-%dT23:59"),
+        "cuestionario": ev.CUESTIONARIO, "escala": ev.ESCALA,
+    })
+
+
+@requiere("ver_evaluacion", "gestionar_evaluacion")
+def resultados_evaluacion(request, evaluacion_id):
+    from . import evaluacion as ev
+    from .models import EvaluacionDocente
+    from .roles import es_root
+    e = get_object_or_404(EvaluacionDocente.objects.select_related("ciclo"), pk=evaluacion_id)
+    verificado = None
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion in ("cerrar", "extender") and puede(request.user, "gestionar_evaluacion"):
+            if accion == "cerrar":
+                e.cierra = timezone.now()
+            else:
+                e.cierra = max(e.cierra, timezone.now()) + timedelta(days=int(request.POST.get("dias") or 7))
+            e.save(update_fields=["cierra"])
+            registrar_evento(request.user, "evaluacion_" + accion, f"evaluacion:{e.id}", {"cierra": e.cierra.isoformat()})
+            messages.success(request, "Evaluación cerrada." if accion == "cerrar" else f"Nuevo cierre: {timezone.localtime(e.cierra):%d/%m/%Y %H:%M}.")
+            return redirect("gestion_resultados_evaluacion", evaluacion_id=e.id)
+        if accion == "verificar":
+            asig = ev.verificar_comprobante(e, request.POST.get("comprobante", ""))
+            verificado = {"clave": request.POST.get("comprobante", "").strip().upper(), "asignacion": asig}
+    # quien además es docente no ve su propia evaluación (el administrador general sí ve todo)
+    excluir = None if es_root(request.user) or not hasattr(request.user, "maestro") else request.user
+    datos = ev.resumen(e, excluir_usuario=excluir)
+    if e.estado == "cerrada" and puede(request.user, "ver_evaluacion"):
+        registrar_evento(request.user, "evaluacion_consultar", f"evaluacion:{e.id}", {})
+    return render(request, "core/gestion/evaluacion_resultados.html", {
+        "e": e, "d": datos, "ver": e.estado == "cerrada" and puede(request.user, "ver_evaluacion"),
+        "puede_gestionar": puede(request.user, "gestionar_evaluacion"), "verificado": verificado,
+        "excluido": excluir is not None, "escala": ev.ESCALA,
+    })
+
+
+@requiere("ver_evaluacion")
+def exportar_evaluacion(request, evaluacion_id):
+    from django.http import HttpResponse
+
+    from . import evaluacion as ev
+    from .models import EvaluacionDocente
+    from .roles import es_root
+    from .servicios import EscritorCSV
+    e = get_object_or_404(EvaluacionDocente, pk=evaluacion_id)
+    if e.estado != "cerrada":
+        raise PermissionDenied
+    excluir = None if es_root(request.user) or not hasattr(request.user, "maestro") else request.user
+    datos = ev.resumen(e, excluir_usuario=excluir)
+    resp = HttpResponse(content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="evaluacion_docente_{e.id}.csv"'
+    resp.write("﻿")
+    w = EscritorCSV(resp)
+    w.writerow(["docente", "materia", "grupo", "respuestas", "alumnos", "participacion_%", "promedio_1_a_5", "resultado_%"]
+               + [p["dimension"] for p in e.preguntas])
+    for d in datos["docentes"]:
+        for m in d["materias"]:
+            w.writerow([d["maestro"], m["asignacion"].materia, m["asignacion"].grupo, m["respuestas"], m["esperadas"],
+                        m["participacion"], m["promedio"] or "", m["porcentaje"] or "(pocas respuestas)"]
+                       + [p["porcentaje"] for p in m["preguntas"]])
+    registrar_evento(request.user, "evaluacion_exportar", f"evaluacion:{e.id}", {})
+    return resp

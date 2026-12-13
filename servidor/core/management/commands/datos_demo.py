@@ -109,6 +109,28 @@ class Command(BaseCommand):
                                                lugar=f"Cubículo {3 + i}, edificio B")
                 HorarioAtencion.objects.create(maestro=m, dia=3, inicio=time(16, 0), fin=time(17, 0), minutos=20,
                                                lugar=f"Cubículo {3 + i}, edificio B")
+        # evaluación docente: una cerrada con respuestas simuladas (para ver resultados) y una abierta
+        from core import evaluacion as ev
+        from core.models import EvaluacionDocente
+        if not EvaluacionDocente.objects.exists():
+            ahora = timezone.now()
+            cerrada = EvaluacionDocente.objects.create(
+                nombre="Evaluación docente · ejemplo cerrado", ciclo=ciclo, abre=ahora - timedelta(days=1),
+                cierra=ahora + timedelta(days=1), preguntas=ev.CUESTIONARIO, minimo_respuestas=5)
+            tendencia = {maestros[0].id: [3, 4, 5, 5, 5], maestros[1].id: [2, 3, 4, 4, 5]}
+            comentarios = ["Explica muy bien, pero a veces va muy rápido.", "Me gustaría más retroalimentación de los trabajos.",
+                           "Excelente trato con el grupo.", "Llega tarde algunas veces."]
+            for asig in Asignacion.objects.filter(grupo__ciclo=ciclo):
+                for i, alumno in enumerate(Alumno.objects.filter(grupo=asig.grupo)[:8]):
+                    opciones = tendencia[asig.maestro_id]
+                    ev.registrar(cerrada, alumno, asig, {p["id"]: random.choice(opciones) for p in ev.CUESTIONARIO},
+                                 random.choice(comentarios) if i % 3 == 0 else "")
+            cerrada.cierra = ahora - timedelta(hours=1)
+            cerrada.save()
+            EvaluacionDocente.objects.create(
+                nombre="Evaluación docente · fin de semestre", ciclo=ciclo, abre=ahora - timedelta(hours=1),
+                cierra=ahora + timedelta(days=14), preguntas=ev.CUESTIONARIO, minimo_respuestas=5)
+
         al = Alumno.objects.filter(matricula="26002").first()
         if al and not al.tramites.exists():
             Tramite.objects.create(alumno=al, tipo="CONSTANCIA_ESTUDIOS", detalle="Para la beca Benito Juárez")

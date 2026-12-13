@@ -511,3 +511,64 @@ class Tramite(models.Model):
             from django.utils import timezone
             self.folio = f"T{timezone.now():%y}-{secrets.token_hex(3).upper()}"
         super().save(*args, **kwargs)
+
+
+# ====================================================================== evaluación docente (anónima)
+
+class EvaluacionDocente(models.Model):
+    """Periodo de evaluación (normalmente al final de cada semestre) en el que los alumnos evalúan a sus docentes."""
+    nombre = models.CharField(max_length=120, help_text="Ej. Evaluación docente · semestre 2026-2")
+    ciclo = models.ForeignKey(CicloEscolar, on_delete=models.PROTECT, related_name="evaluaciones")
+    abre = models.DateTimeField()
+    cierra = models.DateTimeField()
+    preguntas = models.JSONField(help_text="Copia del cuestionario con el que se abrió (no cambia después)")
+    minimo_respuestas = models.PositiveSmallIntegerField(
+        "mínimo de respuestas para mostrar resultados", default=5,
+        help_text="Con menos respuestas no se muestran resultados de esa materia: protege el anonimato en grupos chicos")
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "evaluación docente"
+        verbose_name_plural = "evaluaciones docentes"
+        ordering = ["-abre"]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def estado(self):
+        from django.utils import timezone
+        ahora = timezone.now()
+        if ahora < self.abre:
+            return "programada"
+        return "abierta" if ahora <= self.cierra else "cerrada"
+
+
+class ParticipacionEvaluacion(models.Model):
+    """QUIÉN ya evaluó QUÉ materia. No guarda ninguna respuesta ni nada que permita ligarla con ella."""
+    evaluacion = models.ForeignKey(EvaluacionDocente, on_delete=models.CASCADE, related_name="participaciones")
+    alumno = models.ForeignKey(Alumno, on_delete=models.CASCADE, related_name="evaluaciones_hechas")
+    asignacion = models.ForeignKey(Asignacion, on_delete=models.CASCADE, related_name="+")
+    fecha = models.DateField(auto_now_add=True)  # solo el día: la hora exacta podría ayudar a adivinar
+
+    class Meta:
+        verbose_name = "participación en evaluación"
+        verbose_name_plural = "participaciones en evaluación"
+        unique_together = [("evaluacion", "alumno", "asignacion")]
+
+
+class ResultadoEvaluacion(models.Model):
+    """Respuestas ACUMULADAS de una materia-docente: solo contadores por pregunta, nunca una respuesta individual.
+    Los comentarios y las huellas de los comprobantes se insertan en posición al azar."""
+    evaluacion = models.ForeignKey(EvaluacionDocente, on_delete=models.CASCADE, related_name="resultados")
+    asignacion = models.ForeignKey(Asignacion, on_delete=models.CASCADE, related_name="+")
+    respuestas = models.PositiveIntegerField(default=0)
+    conteos = models.JSONField(default=dict, help_text="{id_pregunta: [cuántos 1, 2, 3, 4, 5]}")
+    comentarios = models.JSONField(default=list)
+    huellas = models.JSONField(default=list, help_text="SHA-256 de los comprobantes entregados a los alumnos")
+
+    class Meta:
+        verbose_name = "resultado de evaluación"
+        verbose_name_plural = "resultados de evaluación"
+        unique_together = [("evaluacion", "asignacion")]

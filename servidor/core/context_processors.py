@@ -34,6 +34,8 @@ def rol(request):
     datos = {"P": capacidades_de(u), "ES_PERSONAL": es_personal(u), "ES_ROOT": es_root(u),
              "ROLES_USUARIO": nombres_roles(u)}
     if hasattr(u, "alumno"):
+        from .evaluacion import pendientes_de
+        datos["EVAL_ABIERTA"], datos["EVAL_FALTAN"] = pendientes_de(u.alumno)
         datos["PEND_ALUMNO"] = Calificacion.objects.filter(alumno=u.alumno, estado=Calificacion.PUBLICADA,
                                                            periodo__publicado=True).count()
     if hasattr(u, "maestro"):
