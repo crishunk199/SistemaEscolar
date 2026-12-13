@@ -27,7 +27,7 @@
   @media print { .tabla-ancha { overflow: visible; } }
 </style></head>
 <body>
-<div class="no-imprimir"><button onclick="window.print()" style="padding:.6rem 1.2rem;font-size:1rem">Imprimir (tamaño carta)</button></div>
+<div class="no-imprimir"><button type="button" id="btn-imprimir" style="padding:.6rem 1.2rem;font-size:1rem">Imprimir (tamaño carta)</button></div>
 {% for alumno, b in boletas %}
 <div class="hoja">
   <div class="encabezado"><img src="{% static 'core/img/logo-upn.svg' %}" alt="UPN"><div class="titulos"><h1>{{ NOMBRE_ESCUELA }}</h1><p>Boleta de calificaciones · Ciclo escolar {{ alumno.grupo.ciclo }}</p></div></div>
@@ -48,4 +48,5 @@
 </div>
 {% empty %}<p>No hay alumnos en este grupo.</p>
 {% endfor %}
+<script nonce="{{ CSP_NONCE }}">document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>
 </body></html>

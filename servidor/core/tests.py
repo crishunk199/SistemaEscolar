@@ -93,7 +93,7 @@ class PruebasRevision(TestCase):
 
     def test_token_caduca(self):
         t = self._login_api("mtra.lopez", "maestro123").json()["token"]
-        TokenAPI.objects.filter(llave=t).update(ultimo_uso=timezone.now() - timedelta(days=40))
+        TokenAPI.objects.filter(llave=TokenAPI.huella(t)).update(ultimo_uso=timezone.now() - timedelta(days=40))
         r = self.client.get("/api/mis-clases", HTTP_AUTHORIZATION=f"Token {t}")
         self.assertEqual(r.status_code, 401)
 
@@ -307,3 +307,153 @@ class PruebasEnterado(TestCase):
         DiaInhabil.objects.create(fecha=date(2026, 12, 15), motivo="Prueba")
         limite = flujo.sumar_dias_habiles(viernes, 2)  # lun 14, (mar 15 inhábil), mié 16
         self.assertEqual(timezone.localtime(limite).date(), date(2026, 12, 16))
+
+
+# ====================================================================== seguridad (regresión de la auditoría)
+from django.contrib.auth.password_validation import validate_password  # noqa: E402
+from django.core.exceptions import ValidationError  # noqa: E402
+from django.contrib.auth.models import User  # noqa: E402
+
+from django.conf import settings  # noqa: E402
+
+from .models import Asignacion, CodigoVerificacion  # noqa: E402
+from .servicios import celda_csv  # noqa: E402
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PruebasSeguridad(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=__import__("io").StringIO())
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+
+    def _token(self, u="mtra.lopez", p="maestro123"):
+        return self.client.post("/api/login", json.dumps({"usuario": u, "contrasena": p}),
+                                content_type="application/json").json().get("token")
+
+    # --- control de acceso (IDOR) ---
+    def test_alumno_no_entra_a_paginas_de_personal(self):
+        c = Client(); c.login(username="26001", password="alumno123")
+        for url in ["/panel/", "/panel/seguimiento/1/", "/panel/restablecer/", "/panel/importar-alumnos/",
+                    "/maestro/", "/panel/grupo/1/exportar/"]:
+            r = c.get(url)
+            self.assertIn(r.status_code, (302, 403, 404), url)
+            self.assertNotEqual(r.status_code, 200, url)
+
+    def test_maestro_no_ve_acta_ni_panel(self):
+        c = Client(); c.login(username="mtro.reyes", password="maestro123")
+        self.assertNotEqual(c.get("/panel/").status_code, 200)
+        self.assertNotEqual(c.get("/panel/calificacion/1/").status_code, 200)
+
+    def test_api_sin_token_o_con_token_falso(self):
+        self.assertEqual(self.client.get("/api/mis-clases").status_code, 401)
+        self.assertEqual(self.client.get("/api/mis-clases", HTTP_AUTHORIZATION="Token " + "a" * 64).status_code, 401)
+
+    # --- 2. toma de cuentas del personal ---
+    def test_personal_no_restablece_a_otro_personal(self):
+        User.objects.create_user("coord", password="Coordinacion#2026", is_staff=True)
+        otra = User.objects.create_user("secre", password="Secretaria#2026", is_staff=True)
+        c = Client(); c.login(username="coord", password="Coordinacion#2026")
+        r = c.post("/panel/restablecer/", {"usuario": "secre"})
+        self.assertIsNone(r.context["resultado"])
+        otra.refresh_from_db()
+        self.assertTrue(otra.check_password("Secretaria#2026"))
+        # pero sí puede ayudar a un alumno
+        r = c.post("/panel/restablecer/", {"usuario": "26001"})
+        self.assertIsNotNone(r.context["resultado"])
+
+    # --- 3 y 10. enterado: intentos y códigos limitados ---
+    def test_enterado_bloquea_tras_intentos_fallidos(self):
+        c = Client(); c.login(username="26002", password="alumno123")
+        cal = Calificacion.objects.filter(alumno__matricula="26002", estado="PUBLICADA").first()
+        for _ in range(6):
+            c.post(f"/alumno/calificacion/{cal.id}/", {"tipo": "enterado", "contrasena": "mala"})
+        c.post(f"/alumno/calificacion/{cal.id}/", {"tipo": "enterado", "contrasena": "alumno123"})
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_limite_de_codigos_por_correo(self):
+        from datetime import timedelta as td
+        c = Client(); c.login(username="26005", password="alumno123")
+        cal = Calificacion.objects.filter(alumno__matricula="26005", estado="PUBLICADA").first()
+        for _ in range(10):
+            CodigoVerificacion.objects.update(creado=timezone.now() - td(seconds=40))  # sin la espera mínima
+            c.post(f"/alumno/calificacion/{cal.id}/", {"tipo": "enterado", "contrasena": "alumno123"})
+        self.assertLessEqual(len(mail.outbox), settings.CODIGOS_POR_HORA)
+
+    # --- 5. CSV ---
+    def test_csv_sin_formulas(self):
+        self.assertEqual(celda_csv('=HYPERLINK("http://x")'), '\'=HYPERLINK("http://x")')
+        self.assertEqual(celda_csv("@SUM(A1)"), "'@SUM(A1)")
+        self.assertEqual(celda_csv("-5"), "-5")       # los números negativos se quedan igual
+        self.assertEqual(celda_csv("8.5"), "8.5")
+        cal = Calificacion.objects.first()
+        Calificacion.objects.filter(pk=cal.pk).update(observaciones="=cmd|' /C calc'!A0")
+        c = Client(); c.login(username="admin", password="admin123")
+        contenido = c.get(f"/panel/grupo/{cal.asignacion.grupo_id}/exportar/").content.decode("utf-8-sig")
+        self.assertNotIn(",=cmd", contenido)
+        self.assertIn("'=cmd", contenido)
+
+    # --- 6. tokens con huella ---
+    def test_token_se_guarda_como_huella(self):
+        t = self._token()
+        self.assertFalse(TokenAPI.objects.filter(llave=t).exists())
+        self.assertTrue(TokenAPI.objects.filter(llave=TokenAPI.huella(t)).exists())
+        self.assertEqual(self.client.get("/api/mis-clases", HTTP_AUTHORIZATION=f"Token {t}").status_code, 200)
+
+    def test_maximo_de_sesiones_del_programa(self):
+        for _ in range(settings.TOKENS_MAXIMOS_POR_USUARIO + 5):
+            self._token()
+        self.assertEqual(TokenAPI.objects.filter(usuario__username="mtra.lopez").count(),
+                         settings.TOKENS_MAXIMOS_POR_USUARIO)
+
+    # --- 7. IP de la evidencia ---
+    @override_settings(PROXIES_CONFIABLES=["127.0.0.1"])
+    def test_ip_no_falsificable_desde_fuera(self):
+        from django.test import RequestFactory
+        from .servicios import ip_real
+        externo = RequestFactory().get("/", REMOTE_ADDR="203.0.113.5", HTTP_X_FORWARDED_FOR="1.2.3.4")
+        self.assertEqual(ip_real(externo), "203.0.113.5")
+        via_proxy = RequestFactory().get("/", REMOTE_ADDR="127.0.0.1", HTTP_CF_CONNECTING_IP="198.51.100.7")
+        self.assertEqual(ip_real(via_proxy), "198.51.100.7")
+
+    # --- 8. encabezados ---
+    def test_encabezados_de_seguridad(self):
+        r = self.client.get("/")
+        csp = r["Content-Security-Policy"]
+        self.assertIn("script-src 'self' 'nonce-", csp)
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertNotIn("unsafe-eval", csp)
+        self.assertIn("camera=()", r["Permissions-Policy"])
+        self.assertEqual(r["X-Frame-Options"], "DENY")
+        nonce = csp.split("'nonce-")[1].split("'")[0]
+        self.assertContains(r, f'nonce="{nonce}"')              # el script del menú lleva el nonce
+        self.assertNotContains(r, "onclick=")
+        c = Client(); c.login(username="26001", password="alumno123")
+        self.assertEqual(c.get("/alumno/")["Cache-Control"], "no-store")
+
+    # --- 9. contraseñas ---
+    def test_contrasenas_debiles_rechazadas(self):
+        for debil in ["123456", "password", "12345678", "qwertyui"]:
+            with self.assertRaises(ValidationError):
+                validate_password(debil)
+        c = Client(); c.login(username="admin", password="admin123")
+        c.post("/panel/maestros/", {"usuario": "nuevo", "nombre": "Ana", "contrasena": "12345678"})
+        self.assertFalse(User.objects.filter(username="nuevo").exists())
+
+    # --- 11. faltas ---
+    def test_faltas_con_tope(self):
+        t = self._token()
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez").first()
+        alumno = asig.grupo.alumnos.first()
+        r = self.client.post(f"/api/calificaciones/{asig.id}/2",
+                             json.dumps({"calificaciones": [{"alumno_id": alumno.id, "valor": "8", "faltas": 99999}]}),
+                             content_type="application/json", HTTP_AUTHORIZATION=f"Token {t}")
+        self.assertEqual(r.json()["guardadas"], 0)
+
+    # --- 4. DEBUG apagado por defecto ---
+    def test_debug_apagado_fuera_de_runserver(self):
+        self.assertFalse(settings.DEBUG)

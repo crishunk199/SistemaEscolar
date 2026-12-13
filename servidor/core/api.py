@@ -34,7 +34,7 @@ def requiere_token(vista):
         encabezado = request.headers.get("Authorization", "")
         if not encabezado.startswith("Token "):
             return _error("Falta iniciar sesión", 401)
-        token = TokenAPI.objects.select_related("usuario").filter(llave=encabezado[6:].strip()).first()
+        token = TokenAPI.buscar(encabezado[6:].strip()[:128])
         if not token or not token.usuario.is_active:
             return _error("La sesión expiró o no es válida. Vuelve a entrar.", 401)
         ultimo = token.ultimo_uso or token.creado
@@ -78,10 +78,10 @@ def login(request):
     limpiar_fallos(request, usuario)
     if not (es_admin(user) or hasattr(user, "maestro")):
         return _error("Esta cuenta no es de maestro", 403)
-    token = TokenAPI.objects.create(usuario=user, equipo=str(datos.get("equipo", ""))[:80])
+    token, llave = TokenAPI.emitir(user, str(datos.get("equipo", ""))[:80])
     return JsonResponse({
         "ok": True,
-        "token": token.llave,
+        "token": llave,
         "nombre": user.get_full_name() or user.username,
         "es_admin": es_admin(user),
     })

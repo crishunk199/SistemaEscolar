@@ -337,9 +337,10 @@ class Aviso(models.Model):
 
 
 class TokenAPI(models.Model):
-    """Llave de acceso que usa el programa de escritorio de los maestros."""
+    """Llave de acceso que usa el programa de escritorio de los maestros.
+    En la base solo se guarda la huella SHA-256: si la base se filtra, las llaves no sirven."""
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tokens")
-    llave = models.CharField(max_length=64, unique=True, db_index=True)
+    llave = models.CharField("huella de la llave", max_length=64, unique=True, db_index=True)
     equipo = models.CharField(max_length=80, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
     ultimo_uso = models.DateTimeField(null=True, blank=True)
@@ -348,10 +349,25 @@ class TokenAPI(models.Model):
         verbose_name = "token del programa"
         verbose_name_plural = "tokens del programa"
 
-    def save(self, *args, **kwargs):
-        if not self.llave:
-            self.llave = secrets.token_hex(32)
-        super().save(*args, **kwargs)
+    @staticmethod
+    def huella(llave):
+        import hashlib
+        return hashlib.sha256(llave.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def emitir(cls, usuario, equipo=""):
+        """Crea un token y devuelve (token, llave_en_claro). La llave en claro solo existe en esta respuesta."""
+        llave = secrets.token_hex(32)
+        token = cls.objects.create(usuario=usuario, equipo=equipo, llave=cls.huella(llave))
+        # máximo de sesiones abiertas por usuario: se cierran las más viejas
+        from django.conf import settings as conf
+        viejos = cls.objects.filter(usuario=usuario).order_by("-creado")[conf.TOKENS_MAXIMOS_POR_USUARIO:]
+        cls.objects.filter(pk__in=[t.pk for t in viejos]).delete()
+        return token, llave
+
+    @classmethod
+    def buscar(cls, llave):
+        return cls.objects.select_related("usuario").filter(llave=cls.huella(llave)).first()
 
     def __str__(self):
         return f"{self.usuario} – {self.equipo or 'equipo'}"

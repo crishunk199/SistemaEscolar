@@ -122,7 +122,17 @@ class Aplicacion(tk.Tk):
             return
         self.btn_entrar.config(state="disabled", text="Conectando…")
         self.update_idletasks()
-        cliente = api.Cliente(url)
+        try:
+            cliente = api.Cliente(url)
+        except api.ErrorServidor as e:
+            self.lbl_estado_login.config(text=str(e))
+            self.btn_entrar.config(state="normal", text="Entrar")
+            return
+        if cliente.sin_cifrado and not messagebox.askyesno(TITULO, (
+                "Esta dirección usa http:// (sin cifrado) por internet: tu contraseña y las calificaciones "
+                "viajarían sin protección.\n\nUsa la dirección https:// del servidor. ¿Continuar de todos modos?")):
+            self.btn_entrar.config(state="normal", text="Entrar")
+            return
         try:
             r = cliente.entrar(self.var_usuario.get().strip(), self.var_contra.get())
         except (api.SinConexion, api.ErrorServidor) as e:
@@ -360,8 +370,8 @@ class Aplicacion(tk.Tk):
                 continue
             ok, msg = validar_calificacion(f["cal"].get())
             faltas = f["faltas"].get().strip() or "0"
-            if not faltas.isdigit():
-                ok, msg = False, "Faltas debe ser un número entero"
+            if not faltas.isdigit() or int(faltas) > 999:
+                ok, msg = False, "Faltas debe ser un número entero de 0 a 999"
             if not ok:
                 malos.append(f"{f['nombre']}: {msg}")
                 continue
@@ -442,7 +452,13 @@ class Aplicacion(tk.Tk):
         if not ruta:
             return
         with open(ruta, "w", newline="", encoding="utf-8-sig") as fh:
-            w = csv.writer(fh)
+            escritor = csv.writer(fh)
+
+            class _Seguro:  # limpia cada celda para que Excel no ejecute fórmulas
+                @staticmethod
+                def writerow(fila):
+                    escritor.writerow([api.celda_csv(c) for c in fila])
+            w = _Seguro
             w.writerow(["matricula", "alumno", "calificacion", "faltas", "observaciones"])
             for f in self.filas:
                 w.writerow([f["matricula"], f["nombre"], f["cal"].get(), f["faltas"].get(), f["obs"].get()])

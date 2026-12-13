@@ -12,9 +12,48 @@ class ErrorCaptura(Exception):
 
 # ---------------------------------------------------------------- límite de intentos de acceso
 
+_INICIO_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def celda_csv(valor):
+    """Evita la inyección de fórmulas en Excel: un texto que empieza con = + - @ se guarda como texto."""
+    texto = "" if valor is None else str(valor)
+    if texto.startswith(_INICIO_FORMULA) and not texto.replace(".", "", 1).lstrip("-+").isdigit():
+        return "'" + texto
+    return texto
+
+
+class EscritorCSV:
+    """csv.writer que limpia cada celda con celda_csv."""
+    def __init__(self, destino):
+        import csv
+        self._w = csv.writer(destino)
+
+    def writerow(self, fila):
+        self._w.writerow([celda_csv(c) for c in fila])
+
+    def writerows(self, filas):
+        for f in filas:
+            self.writerow(f)
+
+
+def ip_real(request):
+    """IP del cliente. Los encabezados de reenvío solo cuentan si la conexión viene de un proxy de confianza
+    (cloudflared o Nginx en la misma máquina); si no, cualquiera podría inventarlos."""
+    from django.conf import settings
+    if request is None:
+        return None
+    remota = request.META.get("REMOTE_ADDR", "")
+    if remota in getattr(settings, "PROXIES_CONFIABLES", []):
+        reenviada = request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("HTTP_X_FORWARDED_FOR", "")
+        reenviada = reenviada.split(",")[0].strip()
+        if reenviada:
+            return reenviada[:45]
+    return remota or None
+
+
 def _ip(request):
-    reenviada = request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("HTTP_X_FORWARDED_FOR", "")
-    return (reenviada.split(",")[0].strip() or request.META.get("REMOTE_ADDR", "")) or "?"
+    return ip_real(request) or "?"
 
 
 def _claves_intento(request, usuario):
@@ -142,8 +181,8 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
             try:
                 d = _a_decimal(valor)
                 faltas = int(r.get("faltas") or 0)
-                if faltas < 0:
-                    raise ErrorCaptura("Las faltas no pueden ser negativas")
+                if faltas < 0 or faltas > 999:
+                    raise ErrorCaptura("Las faltas deben estar entre 0 y 999")
             except (ErrorCaptura, ValueError) as e:
                 errores.append({"alumno_id": alumno_id, "error": str(e)})
                 continue

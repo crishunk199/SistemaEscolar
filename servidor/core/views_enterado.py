@@ -44,8 +44,13 @@ def calificacion_alumno(request, cal_id):
             if tipo == "revision" and len(motivo) < 10:
                 raise ErrorFlujo("Explica el motivo de tu solicitud (al menos una frase).")
             flujo.puede_responder(cal, request.user)
+            from .servicios import acceso_bloqueado, limpiar_fallos, registrar_fallo
+            if acceso_bloqueado(request, request.user.username):
+                raise ErrorFlujo("Demasiados intentos fallidos. Espera unos minutos o acude a control escolar.")
             if not request.user.check_password(request.POST.get("contrasena", "")):
+                registrar_fallo(request, request.user.username)
                 raise ErrorFlujo("Contraseña incorrecta.")
+            limpiar_fallos(request, request.user.username)
             destino = flujo.enviar_codigo(request.user, f"acuse:{cal.id}")
             request.session["confirmacion"] = {
                 "cal": cal.id, "tipo": tipo, "motivo": motivo,

@@ -1,4 +1,7 @@
-Django>=5.1          # 5.1+ por la configuración de SQLite para varios usuarios a la vez
-qrcode>=7.4          # código QR de verificación en las actas (BSD)
-waitress>=3.0      # servidor para Windows
-gunicorn>=22.0 ; sys_platform != "win32"   # servidor para Linux
+# Versiones mínimas SIN vulnerabilidades conocidas (revisado con pip-audit, dic-2026).
+# Actualiza seguido:  pip install -U -r requirements.txt   y revisa con:  pip-audit -r requirements.txt
+Django>=5.2.17,<5.3 ; python_version < "3.12"   # 5.2 LTS (Python 3.10 y 3.11)
+Django>=6.1.4 ; python_version >= "3.12"
+qrcode>=8.0          # código QR de verificación en las actas (BSD)
+waitress>=3.0.2      # servidor para Windows (3.0.0 y 3.0.1 tienen fallas)
+gunicorn>=23.0.0 ; sys_platform != "win32"   # servidor para Linux

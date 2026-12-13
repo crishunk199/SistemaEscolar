@@ -17,7 +17,7 @@
   }
   @media print { .tabla-ancha { overflow: visible; } }
 </style></head><body>
-<div class="no-imprimir"><button onclick="window.print()">Imprimir (tamaño carta)</button></div>
+<div class="no-imprimir"><button type="button" id="btn-imprimir">Imprimir (tamaño carta)</button></div>
 <div class="enc"><img src="{% static 'core/img/logo-upn.svg' %}" alt="UPN" style="height:2.4cm"><div style="flex:1"><h1>{{ c.escuela }}</h1><div>Acta de calificaciones · Ciclo {{ c.ciclo }} · {{ c.periodo }}</div>
   <div><strong>{{ c.materia }}</strong> · Grupo {{ c.grupo }} · Docente: {{ c.docente }}</div>
   <div>Cerrada el {{ acta.cerrada_en|date:"d/m/Y H:i" }} por {{ c.cerrada_por }}</div></div>
@@ -30,4 +30,5 @@
 <p>Folio: <strong>{{ acta.folio }}</strong><br>Huella SHA-256 del acta: <span class="hash">{{ acta.hash_contenido }}</span><br>
 Verificar autenticidad: {{ url }}</p>
 <div class="firmas"><div>Docente</div><div>Control escolar</div></div>
+<script nonce="{{ CSP_NONCE }}">document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>
 </body></html>

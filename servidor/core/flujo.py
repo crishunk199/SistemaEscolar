@@ -58,10 +58,8 @@ def sumar_dias_habiles(desde, dias):
 
 
 def ip_de(request):
-    if request is None:
-        return None
-    ip = (request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("HTTP_X_FORWARDED_FOR", "")).split(",")[0].strip()
-    return ip or request.META.get("REMOTE_ADDR")
+    from .servicios import ip_real
+    return ip_real(request)
 
 
 def _correo(destinatario, asunto, cuerpo):
@@ -145,6 +143,14 @@ def publicar_periodo(periodo, actor=None):
 def enviar_codigo(usuario, proposito):
     if not usuario.email:
         raise ErrorFlujo("No tienes correo registrado. Pide a control escolar que lo agregue para poder confirmar.")
+    ahora = timezone.now()
+    recientes = CodigoVerificacion.objects.filter(usuario=usuario, creado__gte=ahora - timedelta(hours=1))
+    if recientes.count() >= settings.CODIGOS_POR_HORA:
+        raise ErrorFlujo("Ya pediste varios códigos en la última hora. Revisa tu correo (y la carpeta de spam) o espera un poco.")
+    # la espera mínima es por trámite: así el alumno puede confirmar varias materias seguidas
+    ultimo = recientes.filter(proposito=proposito, usado=False).order_by("-creado").first()
+    if ultimo and (ahora - ultimo.creado).total_seconds() < settings.SEGUNDOS_ENTRE_CODIGOS:
+        raise ErrorFlujo("Espera unos segundos antes de pedir otro código.")
     CodigoVerificacion.objects.filter(usuario=usuario, usado=False).update(usado=True)
     codigo = f"{secrets.randbelow(10**6):06d}"
     CodigoVerificacion.objects.create(
@@ -367,6 +373,12 @@ def aplicar_plazos(ahora=None):
     """Enterado tácito donde proceda y lista de pendientes vencidos. Devuelve un resumen."""
     ahora = ahora or timezone.now()
     resumen = {"tacitos": 0, "sin_evidencia": [], "revisiones_vencidas": []}
+    # limpieza: sesiones del programa caducadas y códigos de correo viejos
+    from .models import TokenAPI
+    limite = ahora - timedelta(days=settings.DIAS_VIGENCIA_TOKEN)
+    TokenAPI.objects.filter(ultimo_uso__lt=limite).delete()
+    TokenAPI.objects.filter(ultimo_uso__isnull=True, creado__lt=limite).delete()
+    CodigoVerificacion.objects.filter(creado__lt=ahora - timedelta(days=1)).delete()
     for cal in Calificacion.objects.filter(estado=C.PUBLICADA, vence_en__lt=ahora).select_related(
             "periodo", "alumno__usuario", "asignacion__materia", "asignacion__grupo"):
         notificado = cal.notificada_en or cal.vista_en

@@ -21,6 +21,11 @@ from waitress import serve  # noqa: E402
 
 puerto = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
 print(f"Sistema Escolar en http://0.0.0.0:{puerto}  (Ctrl+C para detener)")
+from django.conf import settings  # noqa: E402
+if "*" in settings.ALLOWED_HOSTS and not settings.DEBUG:
+    print("AVISO DE SEGURIDAD: define ESCUELA_HOSTS con el dominio real (p. ej. calificaciones.miescuela.edu.mx)")
+if not os.environ.get("ESCUELA_HTTPS") and not settings.DEBUG:
+    print("AVISO DE SEGURIDAD: si el sistema se publica con https, define ESCUELA_HTTPS=1 (cookies seguras y HSTS)")
 serve(
     StaticFilesHandler(get_wsgi_application()),
     host="0.0.0.0", port=puerto, threads=8,

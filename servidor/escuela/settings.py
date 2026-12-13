@@ -3,11 +3,13 @@ Configuración del Sistema Escolar.
 
 Las opciones sensibles se leen de variables de entorno para no dejarlas en el código:
   ESCUELA_SECRET_KEY   clave secreta (obligatoria en producción)
-  ESCUELA_DEBUG        "1" para modo desarrollo, "0" en producción
+  ESCUELA_DEBUG        "1" para modo desarrollo. Si no se define, está APAGADO (salvo con "manage.py runserver")
+  ESCUELA_PROXIES      IP de los proxys de confianza (cloudflared/Nginx), por defecto 127.0.0.1 y ::1
   ESCUELA_HOSTS        dominios separados por coma, ej. "calificaciones.miescuela.mx,localhost"
   ESCUELA_NOMBRE       nombre de la escuela que aparece en el portal y las boletas
 """
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,11 +22,17 @@ def _clave_secreta():
     if not archivo.exists():
         import secrets
         archivo.write_text(secrets.token_urlsafe(50), encoding="utf-8")
+    try:
+        if os.name != "nt" and archivo.stat().st_mode & 0o077:
+            os.chmod(archivo, 0o600)  # solo el usuario del servidor puede leerla (también instalaciones viejas)
+    except OSError:
+        pass
     return archivo.read_text(encoding="utf-8").strip()
 
 
 SECRET_KEY = _clave_secreta()
-DEBUG = os.environ.get("ESCUELA_DEBUG", "1") == "1"
+# Seguro por defecto: el modo de depuración solo se enciende a propósito o con el servidor de desarrollo
+DEBUG = os.environ.get("ESCUELA_DEBUG", "1" if "runserver" in sys.argv else "0") == "1"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ESCUELA_HOSTS", "*").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [
     f"https://{h}" for h in ALLOWED_HOSTS if h not in ("*", "localhost", "127.0.0.1")
@@ -64,6 +72,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.seguridad.EncabezadosSeguridadMiddleware",
 ]
 
 ROOT_URLCONF = "escuela.urls"
@@ -79,6 +88,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.escuela",
+                "core.seguridad.nonce_csp",
             ],
         },
     },
@@ -132,8 +142,29 @@ MINUTOS_BLOQUEO = 15
 DIAS_VIGENCIA_TOKEN = 30
 
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 6}},
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+# Solo de estas IP se aceptan los encabezados X-Forwarded-For / CF-Connecting-IP (cloudflared o Nginx locales)
+PROXIES_CONFIABLES = [p.strip() for p in os.environ.get("ESCUELA_PROXIES", "127.0.0.1,::1").split(",") if p.strip()]
+
+# Cookies y encabezados
+CSRF_COOKIE_HTTPONLY = True          # el JavaScript nunca lee la cookie CSRF (usa el campo del formulario)
+SESSION_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+TAMANO_MAXIMO_CSV = 2 * 1024 * 1024
+# Programa de escritorio: sesiones abiertas máximas por usuario
+TOKENS_MAXIMOS_POR_USUARIO = 10
+# Códigos al correo: máximo por hora y espera mínima entre uno y otro
+CODIGOS_POR_HORA = 15  # alcanza para confirmar todas las materias del periodo con algún reintento
+SEGUNDOS_ENTRE_CODIGOS = 30
 
 LANGUAGE_CODE = "es-mx"
 TIME_ZONE = "America/Mexico_City"

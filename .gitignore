@@ -12,3 +12,4 @@ __pycache__/
 escritorio/build/
 escritorio/dist/
 *.spec
+servidor/.credenciales_prueba

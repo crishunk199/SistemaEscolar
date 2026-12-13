@@ -2,6 +2,9 @@ import csv
 import io
 import secrets
 
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -10,8 +13,11 @@ from django.db.models import Avg, Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from .flujo import registrar_evento
 from .models import Alumno, Asignacion, Aviso, Calificacion, CicloEscolar, Grupo, Maestro, Periodo
-from .servicios import ErrorCaptura, asignaciones_de, boleta, es_admin, guardar_calificaciones, lista_captura
+from .servicios import (
+    ErrorCaptura, EscritorCSV, asignaciones_de, boleta, es_admin, guardar_calificaciones, lista_captura,
+)
 
 User = get_user_model()
 solo_admin = user_passes_test(es_admin)
@@ -193,7 +199,7 @@ def exportar_grupo(request, grupo_id):
     resp = HttpResponse(content_type="text/csv; charset=utf-8")
     resp["Content-Disposition"] = f'attachment; filename="calificaciones_{grupo.grado}{grupo.letra}.csv"'
     resp.write("﻿")  # para que Excel abra bien los acentos
-    w = csv.writer(resp)
+    w = EscritorCSV(resp)
     w.writerow(["matricula", "alumno", "materia", "periodo", "calificacion", "faltas", "observaciones"])
     for c in Calificacion.objects.filter(asignacion__grupo=grupo).select_related(
         "alumno__usuario", "asignacion__materia", "periodo"
@@ -211,6 +217,11 @@ COLUMNAS_ALUMNOS = ["matricula", "nombre", "apellidos", "grado", "grupo", "corre
 def importar_alumnos(request):
     ciclo = CicloEscolar.actual()
     if request.method == "POST" and request.FILES.get("archivo"):
+        from django.conf import settings as conf
+        archivo = request.FILES["archivo"]
+        if archivo.size > conf.TAMANO_MAXIMO_CSV or not archivo.name.lower().endswith((".csv", ".txt")):
+            messages.error(request, "Sube un archivo .csv de máximo 2 MB.")
+            return redirect("importar_alumnos")
         if not ciclo:
             messages.error(request, "Primero crea un ciclo escolar activo en Administración.")
             return redirect("importar_alumnos")
@@ -246,7 +257,12 @@ def importar_alumnos(request):
                     if User.objects.filter(username=mat).exists():
                         errores.append(f"Renglón {i}: ya existe un usuario '{mat}' que no es alumno")
                         continue
-                    contrasena = fila.get("contrasena") or secrets.token_urlsafe(6)
+                    contrasena = fila.get("contrasena") or secrets.token_urlsafe(9)
+                    try:
+                        validate_password(contrasena)
+                    except ValidationError as e:
+                        errores.append(f"Renglón {i}: contraseña débil para {mat} ({' '.join(e.messages)})")
+                        continue
                     u = User.objects.create_user(username=mat, password=contrasena)
                     alumno = Alumno(usuario=u, matricula=mat)
                     credenciales.append([mat, f"{fila['apellidos']} {fila['nombre']}", f"{grado}° {grupo.letra}", contrasena])
@@ -285,10 +301,18 @@ def descargar_credenciales(request):
     resp = HttpResponse(content_type="text/csv; charset=utf-8")
     resp["Content-Disposition"] = 'attachment; filename="contrasenas_alumnos_nuevos.csv"'
     resp.write("﻿")
-    w = csv.writer(resp)
+    w = EscritorCSV(resp)
     w.writerow(["usuario (matrícula)", "alumno", "grupo", "contraseña inicial"])
     w.writerows(cred)
     return resp
+
+
+def _contrasena_debil(contrasena):
+    try:
+        validate_password(contrasena)
+        return ""
+    except ValidationError as e:
+        return " ".join(e.messages)
 
 
 @login_required
@@ -298,11 +322,13 @@ def nuevo_maestro(request):
         usuario = request.POST.get("usuario", "").strip()
         nombre = request.POST.get("nombre", "").strip()
         apellidos = request.POST.get("apellidos", "").strip()
-        contrasena = request.POST.get("contrasena", "").strip() or secrets.token_urlsafe(6)
+        contrasena = request.POST.get("contrasena", "").strip() or secrets.token_urlsafe(9)
         if not usuario or not nombre:
             messages.error(request, "Usuario y nombre son obligatorios.")
         elif User.objects.filter(username=usuario).exists():
             messages.error(request, f"El usuario '{usuario}' ya existe.")
+        elif (debil := _contrasena_debil(contrasena)):
+            messages.error(request, f"Contraseña débil: {debil}")
         else:
             u = User.objects.create_user(username=usuario, password=contrasena, first_name=nombre,
                                          last_name=apellidos, email=request.POST.get("correo", "").strip().lower())
@@ -351,14 +377,17 @@ def restablecer_contrasena(request):
         u = User.objects.filter(username=usuario).first()
         if not u:
             messages.error(request, f"No existe el usuario o matrícula '{usuario}'.")
-        elif u.is_superuser and u != request.user:
-            messages.error(request, "La contraseña de otro administrador se cambia desde Administración → Usuarios.")
+        elif u != request.user and (u.is_superuser or (u.is_staff and not request.user.is_superuser)):
+            # solo un superusuario puede restablecer cuentas del personal; nadie la de otro superusuario
+            messages.error(request, "No puedes restablecer la contraseña de otra cuenta de dirección o control escolar.")
+            registrar_evento(request.user, "restablecer_denegado", f"usuario:{u.username}", {})
         else:
-            nueva = secrets.token_urlsafe(6)
+            nueva = secrets.token_urlsafe(9)
             u.set_password(nueva)
             u.save()
             u.tokens.all().delete()  # cierra las sesiones del programa de escritorio
             from django.core.cache import cache
             cache.delete(f"intentos:u:{u.username.lower()[:60]}")  # quita el bloqueo por intentos
+            registrar_evento(request.user, "restablecer_contrasena", f"usuario:{u.username}", {})
             resultado = {"usuario": u.username, "nombre": u.get_full_name(), "contrasena": nueva}
     return render(request, "core/restablecer.html", {"resultado": resultado})

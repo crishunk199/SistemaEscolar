@@ -40,8 +40,22 @@ paso "Preparando base de datos"
 venv/bin/python manage.py migrate -v0
 if ! venv/bin/python manage.py shell -v0 -c "from core.models import Alumno; import sys; sys.exit(0 if Alumno.objects.exists() else 1)" 2>/dev/null; then
   echo "Base vacía: cargando datos de prueba"
-  venv/bin/python manage.py datos_demo | sed -n '/^Listo/,$p'   # oculta los avisos de prueba
+  venv/bin/python manage.py datos_demo --forzar >/dev/null   # las contraseñas se cambian enseguida
+  # Contraseñas al azar: el túnel es público y admin/admin123 sería la primera que probaría un atacante
+  venv/bin/python manage.py shell -v0 -c "
+import secrets
+from django.contrib.auth.models import User
+c = {r: secrets.token_urlsafe(8) for r in ('admin', 'maestro', 'alumno')}
+for u in User.objects.all():
+    rol = 'admin' if u.is_superuser else ('maestro' if hasattr(u, 'maestro') else 'alumno')
+    u.set_password(c[rol]); u.save()
+open('.credenciales_prueba', 'w').write(chr(10).join(f'{k}={v}' for k, v in c.items()))
+"
+  chmod 600 .credenciales_prueba
 fi
+CRED_ADMIN=$(grep '^admin=' .credenciales_prueba 2>/dev/null | cut -d= -f2-)
+CRED_MAESTRO=$(grep '^maestro=' .credenciales_prueba 2>/dev/null | cut -d= -f2-)
+CRED_ALUMNO=$(grep '^alumno=' .credenciales_prueba 2>/dev/null | cut -d= -f2-)
 
 # ---------- 3. cloudflared
 if ! command -v cloudflared >/dev/null; then
@@ -129,13 +143,13 @@ cat <<FIN
   Programa de maestros -> "Dirección del servidor": usa la pública
   (o la local si la PC está en la misma red).
 
-  Usuarios de prueba:
-      Dirección  admin / admin123
-      Maestro    mtra.lopez / maestro123
-      Alumno     26001 / alumno123
+  Usuarios de prueba (contraseñas al azar de esta instalación):
+      Dirección  admin / ${CRED_ADMIN:-admin123}
+      Maestro    mtra.lopez / ${CRED_MAESTRO:-maestro123}
+      Alumno     26001 / ${CRED_ALUMNO:-alumno123}
 
 FIN
-echo -e "${AMARILLO}  OJO: cualquiera con la dirección pública puede entrar con esos usuarios."
+echo -e "${AMARILLO}  No compartas estas contraseñas: la dirección pública es accesible para cualquiera."
 echo -e "  La dirección cambia cada vez y deja de funcionar al cerrar esto.${NORMAL}"
 cat <<FIN
 

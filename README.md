@@ -27,7 +27,7 @@ python -m venv venv
 venv\Scripts\activate          # en Linux: source venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py datos_demo    # crea grupos, maestros, alumnos y calificaciones de prueba
+python manage.py datos_demo --forzar   # crea grupos, maestros, alumnos y calificaciones de prueba
 python manage.py runserver
 ```
 
@@ -200,6 +200,8 @@ Para restaurar: detén el servidor y reemplaza `db.sqlite3` por el respaldo.
 - La clave secreta se genera sola por instalación en `servidor/clave_secreta.txt`: no la compartas ni la subas a GitHub
   (ya está en `.gitignore` junto con la base de datos).
 - `datos_demo` se niega a correr en producción para no crear `admin/admin123`.
+- Contraseñas de al menos 8 caracteres, no comunes; política CSP, llaves del programa guardadas como huella,
+  CSV sin fórmulas y evidencia con la IP real. Detalle de la auditoría y lista para publicar: **[SEGURIDAD.md](SEGURIDAD.md)**.
 
 ## Si algo falla
 | Síntoma | Causa probable |

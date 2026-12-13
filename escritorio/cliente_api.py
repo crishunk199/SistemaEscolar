@@ -7,7 +7,9 @@ import os
 import socket
 import sys
 import time
+import ipaddress
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -40,6 +42,25 @@ def escribir_json(ruta, datos):
     tmp.replace(ruta)
 
 
+def es_red_local(host):
+    """True para localhost y direcciones de la red de la escuela (192.168.x.x, 10.x.x.x, ...)."""
+    if host in ("localhost",) or host.endswith(".local"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_private or ip.is_loopback
+    except ValueError:
+        return False
+
+
+def celda_csv(valor):
+    """Evita que Excel ejecute fórmulas escritas en una celda (=, +, -, @)."""
+    texto = "" if valor is None else str(valor)
+    if texto.startswith(("=", "+", "-", "@", "\t", "\r")) and not texto.replace(".", "", 1).lstrip("-+").isdigit():
+        return "'" + texto
+    return texto
+
+
 class SinConexion(Exception):
     """No se pudo llegar al servidor (sin internet o servidor apagado)."""
 
@@ -52,7 +73,13 @@ class ErrorServidor(Exception):
 
 class Cliente:
     def __init__(self, url_servidor, token=None, tiempo_espera=15):
-        self.url = url_servidor.rstrip("/")
+        url = url_servidor.strip().rstrip("/")
+        partes = urllib.parse.urlsplit(url)
+        # solo http(s): nunca file:// ni otros esquemas (Bandit B310)
+        if partes.scheme not in ("http", "https") or not partes.hostname:
+            raise ErrorServidor("La dirección debe empezar con https:// (o http:// dentro de la escuela)")
+        self.url = url
+        self.sin_cifrado = partes.scheme == "http" and not es_red_local(partes.hostname)
         self.token = token
         self.tiempo_espera = tiempo_espera
 
@@ -64,7 +91,7 @@ class Cliente:
         if self.token:
             req.add_header("Authorization", f"Token {self.token}")
         try:
-            with urllib.request.urlopen(req, timeout=self.tiempo_espera) as r:
+            with urllib.request.urlopen(req, timeout=self.tiempo_espera) as r:  # nosec B310 - esquema validado (solo http/https) en __init__
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             try:
