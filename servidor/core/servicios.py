@@ -98,8 +98,11 @@ def asignaciones_de(user):
     return qs.none()
 
 
-def lista_captura(asignacion, periodo):
-    """Alumnos del grupo con su calificación actual en ese periodo."""
+def lista_captura(asignacion, periodo, user=None):
+    """Alumnos del grupo con su calificación actual en ese periodo.
+    Con una prórroga vigente del docente, las publicadas (no definitivas ni en revisión) se pueden corregir."""
+    from .prorrogas import CORREGIBLES, vigente
+    prorroga = vigente(user, asignacion, periodo) if user is not None else None
     existentes = {
         c.alumno_id: c
         for c in Calificacion.objects.filter(asignacion=asignacion, periodo=periodo)
@@ -116,7 +119,9 @@ def lista_captura(asignacion, periodo):
             "observaciones": c.observaciones if c else "",
             "estado": c.estado if c else "",
             "estado_texto": c.get_estado_display() if c else "Sin capturar",
-            "bloqueada": bool(c and c.estado in Calificacion.BLOQUEADAS),
+            "bloqueada": bool(c and c.estado in Calificacion.BLOQUEADAS
+                              and not (prorroga and c.estado in CORREGIBLES)),
+            "corregible": bool(prorroga and c and c.estado in CORREGIBLES),
         })
     return filas
 
@@ -140,9 +145,12 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
         raise ErrorCaptura("No tienes permiso para capturar en esta materia y grupo")
     if periodo.ciclo_id != asignacion.grupo.ciclo_id:
         raise ErrorCaptura("El periodo no corresponde al ciclo del grupo")
+    from . import prorrogas
     from .roles import es_root
-    if not periodo.captura_abierta and not es_root(user):
-        raise ErrorCaptura(f"La captura del {periodo.nombre} está cerrada")
+    prorroga = prorrogas.vigente(user, asignacion, periodo)
+    if not periodo.captura_abierta and not es_root(user) and not prorroga:
+        raise ErrorCaptura(f"La captura del {periodo.nombre} está cerrada. Si necesitas capturar o corregir, "
+                           "pide una prórroga a control escolar.")
 
     bloqueadas = dict(
         Calificacion.objects.filter(asignacion=asignacion, periodo=periodo, estado__in=Calificacion.BLOQUEADAS)
@@ -164,17 +172,38 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
                 continue
             valor = str(r.get("valor", "")).strip()
             if alumno_id in bloqueadas:
-                # Publicada o posterior: el programa reenvía la fila tal cual; solo es error si intentan cambiarla
-                actual = Calificacion.objects.get(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo)
+                # Publicada o posterior: el programa reenvía la fila tal cual; solo cuenta si intentan cambiarla
+                actual = Calificacion.objects.select_for_update().select_related("periodo", "asignacion__materia",
+                                                                                  "alumno__usuario").get(
+                    alumno_id=alumno_id, asignacion=asignacion, periodo=periodo)
                 try:
                     cambio_valor = valor == "" or _a_decimal(valor) != actual.valor
                     cambio_faltas = int(r.get("faltas") or 0) != actual.faltas
                 except (ErrorCaptura, ValueError):
                     cambio_valor, cambio_faltas = True, False
-                if cambio_valor or cambio_faltas:
-                    errores.append({"alumno_id": alumno_id, "error": (
-                        "Ya está publicada; solo puede cambiarse respondiendo una solicitud de revisión "
-                        "o con una rectificación de control escolar")})
+                if not (cambio_valor or cambio_faltas):
+                    continue
+                if prorroga and actual.estado in prorrogas.CORREGIBLES:
+                    try:
+                        if valor == "":
+                            raise ErrorCaptura("Una calificación publicada no se puede borrar, solo corregir")
+                        d = _a_decimal(valor)
+                        faltas = int(r.get("faltas") or 0)
+                        if not 0 <= faltas <= 999:
+                            raise ErrorCaptura("Las faltas deben estar entre 0 y 999")
+                    except (ErrorCaptura, ValueError) as e:
+                        errores.append({"alumno_id": alumno_id, "error": str(e)})
+                        continue
+                    prorrogas.corregir(actual, user, d, faltas, prorroga)
+                    guardadas += 1
+                    continue
+                if actual.estado == Calificacion.DEFINITIVA:
+                    msg = "El acta ya está cerrada: el cambio es una rectificación de control escolar"
+                elif actual.estado in (Calificacion.EN_REVISION, Calificacion.ESCALADA):
+                    msg = "El alumno pidió revisión: cámbiala respondiendo su solicitud"
+                else:
+                    msg = "Ya está publicada: para corregirla pide una prórroga a control escolar"
+                errores.append({"alumno_id": alumno_id, "error": msg})
                 continue
             if valor == "":
                 # solo llega aquí si nunca se publicó; su historial de captura se borra con ella

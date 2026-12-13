@@ -1,0 +1,54 @@
+{% extends "core/base.html" %}
+{% block titulo %}Horario de clases · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<div class="no-imprimir">{% include "core/gestion/_migas.html" with actual="Horario de clases" %}</div>
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div class="me-auto"><h1 class="mb-0">Horario de clases</h1><div class="small text-body-secondary">Ciclo {{ ciclo|default:"" }}{% if titulo %} · {{ titulo }}{% endif %}</div></div>
+  <button type="button" class="btn btn-outline-primary no-imprimir" id="btn-imprimir"><i class="bi bi-printer me-1"></i>Imprimir</button>
+</div>
+
+<div class="no-imprimir">
+<nav class="subnav">
+  <a href="?vista=grupo" class="{% if vista == 'grupo' %}active{% endif %}"><i class="bi bi-people"></i>Por grupo</a>
+  <a href="?vista=docente" class="{% if vista == 'docente' %}active{% endif %}"><i class="bi bi-person-badge"></i>Por docente</a>
+  <a href="?vista=aula" class="{% if vista == 'aula' %}active{% endif %}"><i class="bi bi-door-open"></i>Por aula</a>
+</nav>
+<form method="get" class="d-flex flex-wrap gap-2 mb-3"><input type="hidden" name="vista" value="{{ vista }}">
+  <select class="form-select" style="max-width:320px" name="id" aria-label="Elegir" data-enviar-al-cambiar>
+    {% for o in opciones %}<option value="{{ o.id }}" {% if o.id == seleccion.id %}selected{% endif %}>{% if vista == 'grupo' %}Grupo {{ o }} {{ o.turno }}{% else %}{{ o }}{% endif %}</option>{% endfor %}
+  </select>
+  <button class="btn btn-outline-primary">Ver</button>
+</form>
+{% if sin_horario and puede_editar %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i>{{ sin_horario }} materia{{ sin_horario|pluralize }} del ciclo aún no tiene{{ sin_horario|pluralize:"n" }} horario.</div>{% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="{% if vista == 'grupo' and puede_editar %}col-xl-8{% else %}col-12{% endif %}">
+    {% include "core/_horario_grid.html" with modo=vista borrar=puede_editar %}
+  </div>
+  {% if vista == 'grupo' and puede_editar and seleccion %}
+  <div class="col-xl-4 no-imprimir">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Agregar clase al {{ seleccion }}</h2>
+      <label class="form-label small" for="asignacion">Materia (docente)</label>
+      <select class="form-select mb-2" id="asignacion" name="asignacion" required>
+        {% for a, h in asignaciones_grupo %}<option value="{{ a.id }}">{{ a.materia }} · {{ a.maestro }} ({{ h }} h)</option>{% endfor %}</select>
+      <div class="small fw-semibold mb-1">Días</div>
+      <div class="espacios mb-2">{% for k, n in dias %}<span class="espacio"><input type="checkbox" class="btn-check" name="dia" value="{{ k }}" id="d{{ k }}"><label for="d{{ k }}">{{ n|slice:":3" }}</label></span>{% endfor %}</div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="form-label small" for="inicio">De</label><input type="time" class="form-control" id="inicio" name="inicio" value="08:00" required></div>
+        <div class="col-6"><label class="form-label small" for="fin">A</label><input type="time" class="form-control" id="fin" name="fin" value="09:00" required></div>
+      </div>
+      <label class="form-label small" for="aula">Aula</label>
+      <select class="form-select" id="aula" name="aula"><option value="">Sin aula</option>{% for a in aulas %}<option value="{{ a.id }}">{{ a }}{% if a.capacidad %} · {{ a.capacidad }} lugares{% endif %}</option>{% endfor %}</select>
+      <p class="small text-body-secondary mt-2 mb-0">Si el docente, el grupo o el aula ya están ocupados a esa hora, el sistema no la guarda y te dice con qué choca.</p>
+    </div><div class="card-footer text-end"><button class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Agregar</button></div></form>
+    {% if not aulas %}<p class="small mt-2"><a href="{% url 'gestion_aulas' %}">Registra primero las aulas</a> para asignarlas.</p>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script nonce="{{ CSP_NONCE }}">
+document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });
+document.querySelectorAll("[data-enviar-al-cambiar]").forEach(function (s) { s.addEventListener("change", function () { s.form.submit(); }); });
+</script>{% endblock %}

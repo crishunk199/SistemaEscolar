@@ -1,0 +1,30 @@
+{% extends "core/base.html" %}
+{% block titulo %}Aulas y espacios · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Aulas y espacios" %}
+<h1>Aulas y espacios</h1>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Registrar o actualizar</h2>
+      <label class="form-label small" for="nombre">Nombre</label><input class="form-control mb-2" id="nombre" name="nombre" required maxlength="60" placeholder="Ej. Aula 3">
+      <label class="form-label small" for="edificio">Edificio</label><input class="form-control mb-2" id="edificio" name="edificio" maxlength="60" placeholder="Ej. Edificio B">
+      <div class="row g-2"><div class="col-7"><label class="form-label small" for="tipo">Tipo</label><select class="form-select" id="tipo" name="tipo">{% for k, n in tipos %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-5"><label class="form-label small" for="capacidad">Capacidad</label><input type="number" min="0" class="form-control" id="capacidad" name="capacidad"></div></div>
+      <p class="small text-body-secondary mt-2 mb-0">Con el mismo nombre se actualiza el registro.</p>
+    </div><div class="card-footer text-end"><button class="btn btn-primary">Guardar</button></div></form>
+  </div>
+  <div class="col-lg-8">
+    <div class="tabla-scroll"><table>
+      <thead><tr><th>Espacio</th><th>Tipo</th><th class="num">Capacidad</th><th class="num">Bienes</th><th class="num">Clases</th><th></th></tr></thead>
+      <tbody>{% for a in aulas %}<tr class="{% if not a.activo %}opacity-50{% endif %}">
+        <td class="fw-semibold">{{ a.nombre }}<div class="small text-body-secondary fw-normal">{{ a.edificio }}</div></td><td>{{ a.get_tipo_display }}</td><td class="num">{{ a.capacidad|default:"–" }}</td>
+        <td class="num">{% if P.ver_inventario %}<a href="{% url 'gestion_inventario' %}?aula={{ a.id }}">{{ a.n_bienes }}</a>{% else %}{{ a.n_bienes }}{% endif %}</td>
+        <td class="num">{% if P.ver_horarios %}<a href="{% url 'gestion_horario_clases' %}?vista=aula&id={{ a.id }}">{{ a.n_clases }}</a>{% else %}{{ a.n_clases }}{% endif %}</td>
+        <td class="text-end text-nowrap">{% if P.ver_inventario %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'gestion_resguardo' a.id %}" target="_blank" title="Hoja de resguardo"><i class="bi bi-printer"></i></a>{% endif %}
+          <form method="post" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-link" name="alternar" value="{{ a.id }}">{% if a.activo %}Fuera de servicio{% else %}Disponible{% endif %}</button></form></td></tr>
+      {% empty %}<tr><td colspan="6" class="text-center text-body-secondary py-4">Sin espacios registrados.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+{% endblock %}

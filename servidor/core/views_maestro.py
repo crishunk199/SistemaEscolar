@@ -235,7 +235,100 @@ def horario(request):
             messages.error(request, str(e))
         except (TypeError, ValueError):
             messages.error(request, "Revisa el día, las horas y la duración.")
+    from . import horarios as servicio_horarios
+    from .models import ClaseHorario
+    clases = ClaseHorario.objects.filter(asignacion__maestro=maestro, asignacion__grupo__ciclo__activo=True) \
+        .select_related("asignacion__materia", "asignacion__grupo", "aula")
     return render(request, "core/maestro/horario.html", {
         "horarios": maestro.horarios.all(), "dias": HorarioAtencion.DIAS,
         "espacios": servicio_citas.espacios_libres(maestro, dias=7),
+        "tabla": servicio_horarios.tabla(clases),
+    })
+
+
+# ---------------------------------------------------------------- prórrogas
+
+@login_required
+def prorrogas(request):
+    from . import prorrogas as servicio
+    from .models import Prorroga
+    maestro = _maestro(request)
+    if request.method == "POST":
+        try:
+            if request.POST.get("cancelar"):
+                servicio.cancelar(get_object_or_404(Prorroga, pk=request.POST["cancelar"], maestro=maestro), maestro)
+                messages.success(request, "Solicitud cancelada.")
+            else:
+                asig = get_object_or_404(Asignacion, pk=request.POST.get("asignacion"), maestro=maestro)
+                periodo = get_object_or_404(Periodo, pk=request.POST.get("periodo"), ciclo=asig.grupo.ciclo)
+                servicio.solicitar(maestro, asig, periodo, request.POST.get("motivo", ""))
+                messages.success(request, "Solicitud enviada a control escolar. Te llegará la respuesta por correo.")
+        except servicio.ErrorProrroga as e:
+            messages.error(request, str(e))
+        siguiente = request.POST.get("siguiente", "")
+        return redirect(siguiente if siguiente.startswith("/maestro/") else "maestro_prorrogas")
+    ciclo = CicloEscolar.actual()
+    return render(request, "core/maestro/prorrogas.html", {
+        "prorrogas": Prorroga.objects.filter(maestro=maestro).select_related("asignacion__materia", "asignacion__grupo",
+                                                                             "periodo")[:50],
+        "asignaciones": Asignacion.objects.filter(maestro=maestro, grupo__ciclo=ciclo).select_related("materia", "grupo")
+                        if ciclo else [],
+        "periodos": Periodo.objects.filter(ciclo=ciclo) if ciclo else [],
+    })
+
+
+# ---------------------------------------------------------------- tutorías
+
+@login_required
+def tutorias(request):
+    from datetime import date
+
+    from .models import SesionTutoria
+    from .servicios import boleta
+    maestro = _maestro(request)
+    ciclo = CicloEscolar.actual()
+    tutorados = Alumno.objects.filter(tutorias__tutor=maestro, tutorias__ciclo=ciclo).select_related("usuario", "grupo") \
+        if ciclo else Alumno.objects.none()
+    if request.method == "POST":
+        if request.POST.get("borrar"):
+            SesionTutoria.objects.filter(pk=request.POST["borrar"], tutor=maestro).delete()
+            messages.success(request, "Sesión eliminada.")
+            return redirect("maestro_tutorias")
+        ids = request.POST.getlist("alumnos")
+        elegidos = list(tutorados.filter(pk__in=ids))
+        tema = request.POST.get("tema", "").strip()[:160]
+        try:
+            fecha = date.fromisoformat(request.POST.get("fecha", ""))
+            seguimiento = date.fromisoformat(request.POST["seguimiento"]) if request.POST.get("seguimiento") else None
+        except ValueError:
+            fecha = None
+        if not elegidos or not tema or not fecha:
+            messages.error(request, "Elige al menos un tutorado, la fecha y el tema.")
+        elif fecha > timezone.localdate():
+            messages.error(request, "Registra sesiones que ya ocurrieron (para agendar usa Aclaraciones y citas).")
+        else:
+            canal = request.POST.get("canalizacion", "")
+            s = SesionTutoria.objects.create(
+                tutor=maestro, ciclo=ciclo, fecha=fecha, tema=tema,
+                modalidad=SesionTutoria.GRUPAL if len(elegidos) > 1 else SesionTutoria.INDIVIDUAL,
+                acuerdos=request.POST.get("acuerdos", "")[:3000], notas_privadas=request.POST.get("notas", "")[:3000],
+                canalizacion=canal if canal in dict(SesionTutoria.CANALIZACIONES) else "", seguimiento=seguimiento)
+            s.alumnos.set(elegidos)
+            messages.success(request, f"Sesión registrada con {len(elegidos)} tutorado{'s' if len(elegidos) > 1 else ''}.")
+            return redirect("maestro_tutorias")
+    sesiones = SesionTutoria.objects.filter(tutor=maestro, ciclo=ciclo).prefetch_related("alumnos__usuario") if ciclo else []
+    ultima = {}
+    for s in sesiones:
+        for a in s.alumnos.all():
+            ultima.setdefault(a.id, s.fecha)
+    filas = []
+    for a in tutorados:
+        b = boleta(a)
+        riesgo = [str(m["materia"]) for m in b["materias"] if m["promedio"] is not None and m["promedio"] < 6]
+        filas.append({"alumno": a, "promedio": b["promedio_general"], "riesgo": riesgo, "ultima": ultima.get(a.id),
+                      "faltas": sum(m["faltas"] for m in b["materias"])})
+    return render(request, "core/maestro/tutorias.html", {
+        "filas": filas, "sesiones": sesiones, "canalizaciones": SesionTutoria.CANALIZACIONES,
+        "hoy": timezone.localdate(),
+        "pendientes_seguimiento": [s for s in sesiones if s.seguimiento and s.seguimiento <= timezone.localdate()][:10],
     })

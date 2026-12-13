@@ -112,3 +112,30 @@
 }
 .min-w-0 { min-width: 0; }
 fieldset.falta { border-color: var(--bs-danger) !important; box-shadow: 0 0 0 .2rem rgba(179,54,47,.15) !important; }
+
+// ---------- Horario semanal ----------
+.horario { width: 100%; border-collapse: separate; border-spacing: 4px; table-layout: fixed; min-width: 640px;
+  th { font-size: .8rem; text-align: center; color: var(--bs-secondary-color); font-weight: 700; }
+  th.hora, td.hora { width: 4.6rem; font-variant-numeric: tabular-nums; font-size: .78rem; color: var(--bs-secondary-color);
+                     text-align: right; padding-right: .4rem; vertical-align: top; }
+  td { vertical-align: top; padding: 0; }
+  td.hoy { background: var(--upn-suave); border-radius: 8px; }
+}
+.clase {
+  border-radius: 8px; padding: .35rem .45rem; font-size: .78rem; line-height: 1.25; border-left: 4px solid; margin-bottom: 3px;
+  .m { font-weight: 700; display: block; }
+  .d { opacity: .85; display: block; }
+  form { float: right; }
+  @each $i, $fondo, $borde in (0, #F4E1B5, #B07A16), (1, #DDE6CC, #5A7A2E), (2, #F6DCCF, #9C3E25), (3, #DCE4EE, #3C6488),
+                              (4, #EADFF0, #6E4C86), (5, #D9ECE8, #2E7A6C), (6, #F1E3D3, #7A5536), (7, #E9E2C9, #6F6230) {
+    &.c#{$i} { background: $fondo; border-color: $borde; color: #2b1810; }
+  }
+}
+.horario-vacio { border: 2px dashed var(--bs-border-color); border-radius: 12px; padding: 2rem; text-align: center; color: var(--bs-secondary-color); }
+@media print { .horario { min-width: 0; } .clase { break-inside: avoid; } }
+
+// Menú entre 1200 y 1400 px: sin íconos para que quepan todas las secciones en una línea
+@include media-breakpoint-only(xl) {
+  .barra-upn .navbar-nav .nav-link > .bi:first-child { display: none; }
+  .barra-upn .navbar-brand small, .barra-upn .navbar-brand .small { display: none; }
+}

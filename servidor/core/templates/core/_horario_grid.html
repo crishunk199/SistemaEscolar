@@ -1,0 +1,25 @@
+{% comment %} tabla: horarios.tabla(...) · modo: grupo|docente|aula|alumno · borrar: bool {% endcomment %}
+{% if tabla %}
+<div class="tabla-scroll border-0 shadow-none bg-transparent" style="overflow-x:auto">
+<table class="horario">
+  <thead><tr><th class="hora">Hora</th>{% for d, nombre in tabla.dias %}<th>{{ nombre }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for f in tabla.filas %}
+    <tr><td class="hora">{{ f.inicio|time:"H:i" }}<br>{{ f.fin|time:"H:i" }}</td>
+      {% for celda in f.celdas %}<td>
+        {% for c in celda %}<div class="clase c{{ c.color }}">
+          {% if borrar %}<form method="post" data-confirmar="¿Quitar {{ c.asignacion.materia }} del {{ c.get_dia_display|lower }} a las {{ c.inicio|time:'H:i' }}?">{% csrf_token %}<input type="hidden" name="borrar" value="{{ c.id }}"><button class="btn btn-link btn-sm p-0 text-danger" aria-label="Quitar"><i class="bi bi-x-lg"></i></button></form>{% endif %}
+          <span class="m">{{ c.asignacion.materia }}</span>
+          {% if modo != "grupo" and modo != "alumno" %}<span class="d">{{ c.asignacion.grupo }}</span>{% endif %}
+          {% if modo != "docente" %}<span class="d">{{ c.asignacion.maestro }}</span>{% endif %}
+          {% if modo != "aula" %}<span class="d"><i class="bi bi-geo-alt"></i> {{ c.aula|default:"sin aula" }}</span>{% endif %}
+        </div>{% endfor %}
+      </td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="small text-body-secondary mt-1 mb-0">{{ tabla.horas }} horas por semana.</p>
+{% else %}
+<div class="horario-vacio"><i class="bi bi-calendar-week fs-3 d-block mb-2"></i>{{ vacio|default:"Todavía no hay clases en el horario." }}</div>
+{% endif %}

@@ -4,7 +4,9 @@
   <a href="{% url 'maestro_excel' %}" class="{% if n == 'maestro_excel' %}active{% endif %}"><i class="bi bi-file-earmark-spreadsheet"></i>Subir Excel</a>
   {% if user.maestro %}
   <a href="{% url 'maestro_aclaraciones' %}" class="{% if n == 'maestro_aclaraciones' or n == 'maestro_citar' or n == 'revision_responder' %}active{% endif %}"><i class="bi bi-chat-square-text"></i>Aclaraciones y citas{% if PEND_DOCENTE %} <span class="badge rounded-pill text-bg-warning">{{ PEND_DOCENTE }}</span>{% endif %}</a>
-  <a href="{% url 'maestro_horario' %}" class="{% if n == 'maestro_horario' %}active{% endif %}"><i class="bi bi-clock"></i>Mi horario de atención</a>
+  <a href="{% url 'maestro_prorrogas' %}" class="{% if n == 'maestro_prorrogas' %}active{% endif %}"><i class="bi bi-calendar-plus"></i>Prórrogas</a>
+  <a href="{% url 'maestro_tutorias' %}" class="{% if n == 'maestro_tutorias' %}active{% endif %}"><i class="bi bi-person-hearts"></i>Tutorías</a>
+  <a href="{% url 'maestro_horario' %}" class="{% if n == 'maestro_horario' %}active{% endif %}"><i class="bi bi-clock"></i>Mi horario</a>
   {% endif %}
 </nav>
 {% endwith %}

@@ -27,6 +27,8 @@ C = Calificacion
 HERRAMIENTAS = [
     ("gestionar_alumnos", "gestion_alumnos", "Alumnos", "Buscar, ver su ficha, historial y trámites", "bi-people"),
     ("gestionar_alumnos", "importar_alumnos", "Importar alumnos", "Alta masiva desde Excel (CSV)", "bi-upload"),
+    ("resolver_prorrogas", "gestion_prorrogas", "Prórrogas", "Docentes que piden capturar o corregir fuera de tiempo",
+     "bi-calendar-plus"),
     ("atender_tramites", "gestion_tramites", "Trámites", "Constancias, kárdex y demás solicitudes", "bi-file-earmark-text"),
     ("gestionar_periodos", "gestion_periodos", "Periodos", "Abrir o cerrar captura y publicar", "bi-calendar-range"),
     ("gestionar_calendario", "gestion_inhabiles", "Días inhábiles", "Para calcular los plazos en días hábiles", "bi-calendar-x"),
@@ -34,6 +36,14 @@ HERRAMIENTAS = [
     ("gestionar_maestros", "nuevo_maestro", "Docentes", "Alta de docentes y sus cuentas", "bi-person-badge"),
     ("gestionar_asignaciones", "gestion_asignaciones", "Asignación de materias", "Qué docente da qué materia a qué grupo",
      "bi-diagram-3"),
+    ("ver_horarios", "gestion_horario_clases", "Horario de clases", "Por grupo, docente o aula; avisa empalmes",
+     "bi-calendar-week"),
+    ("gestionar_tutorias", "gestion_tutorias", "Tutorías", "Asignar tutores y ver la atención a los alumnos",
+     "bi-person-hearts"),
+    ("gestionar_aulas", "gestion_aulas", "Aulas y espacios", "Registro de salones, laboratorios y oficinas",
+     "bi-door-open"),
+    ("ver_inventario", "gestion_inventario", "Mobiliario e inventario", "Alta de bienes, ubicación, resguardo y bajas",
+     "bi-box-seam"),
     ("resolver_escaladas", "gestion_revisiones", "Revisiones y citas", "Escaladas, docentes sin responder, citas",
      "bi-chat-square-text"),
     ("ver_evaluacion", "gestion_evaluaciones", "Evaluación docente", "Abrir al fin del semestre y ver resultados",
@@ -70,6 +80,10 @@ def panel(request):
 
     ahora = timezone.now()
     bandeja = []
+    if puede(u, "resolver_prorrogas"):
+        from .models import Prorroga
+        bandeja.append(("Prórrogas por resolver", Prorroga.objects.filter(estado=Prorroga.SOLICITADA).count(),
+                        reverse("gestion_prorrogas"), "bi-calendar-plus"))
     if puede(u, "atender_tramites"):
         n = Tramite.objects.filter(estado__in=[Tramite.RECIBIDO, Tramite.EN_PROCESO]).count()
         bandeja.append(("Trámites por atender", n, reverse("gestion_tramites"), "bi-file-earmark-text"))
@@ -191,6 +205,10 @@ def _matriz_permisos():
         "registrar_presencial": "Enterado presencial", "cerrar_actas": "Cerrar actas", "rectificar": "Rectificar",
         "atender_tramites": "Atender trámites", "gestionar_calendario": "Días inhábiles",
         "restablecer_contrasenas": "Restablecer contraseñas", "gestionar_maestros": "Docentes",
+        "resolver_prorrogas": "Aprobar prórrogas de captura", "ver_horarios": "Ver horarios de clase",
+        "gestionar_horarios": "Armar el horario de clases", "gestionar_tutorias": "Asignar tutores y ver tutorías",
+        "gestionar_aulas": "Aulas y espacios", "gestionar_inventario": "Mobiliario e inventario (alta, baja)",
+        "ver_inventario": "Consultar inventario",
         "gestionar_asignaciones": "Asignar materias", "resolver_escaladas": "Resolver revisiones escaladas",
         "supervisar_citas": "Supervisar citas", "gestionar_evaluacion": "Abrir/cerrar evaluación docente",
         "ver_evaluacion": "Ver resultados de evaluación docente", "gestionar_personal": "Personal y roles",
@@ -569,3 +587,39 @@ def exportar_evaluacion(request, evaluacion_id):
                        + [p["porcentaje"] for p in m["preguntas"]])
     registrar_evento(request.user, "evaluacion_exportar", f"evaluacion:{e.id}", {})
     return resp
+
+
+# ---------------------------------------------------------------- prórrogas (control escolar)
+
+@requiere("resolver_prorrogas")
+def prorrogas(request):
+    from datetime import datetime
+
+    from . import prorrogas as servicio
+    from .models import Prorroga
+    if request.method == "POST":
+        p = get_object_or_404(Prorroga, pk=request.POST.get("prorroga"))
+        aprobar = request.POST.get("accion") == "aprobar"
+        try:
+            vence = None
+            if aprobar:
+                try:
+                    vence = timezone.make_aware(datetime.fromisoformat(request.POST.get("vence", "")),
+                                                timezone.get_current_timezone())
+                except ValueError:
+                    raise servicio.ErrorProrroga("Fecha límite inválida.")
+            servicio.resolver(p, request.user, aprobar, request.POST.get("respuesta", ""), vence)
+            messages.success(request, "Prórroga aprobada; el docente recibirá un correo." if aprobar else "Prórroga rechazada.")
+        except servicio.ErrorProrroga as e:
+            messages.error(request, str(e))
+        return redirect("gestion_prorrogas")
+    base = Prorroga.objects.select_related("maestro__usuario", "asignacion__materia", "asignacion__grupo", "periodo",
+                                           "resuelta_por")
+    ahora = timezone.now()
+    return render(request, "core/gestion/prorrogas.html", {
+        "pendientes": base.filter(estado=Prorroga.SOLICITADA).order_by("creada"),
+        "vigentes": base.filter(estado=Prorroga.APROBADA, vence__gt=ahora).order_by("vence"),
+        "historial": base.exclude(estado=Prorroga.SOLICITADA).exclude(estado=Prorroga.APROBADA, vence__gt=ahora)[:40],
+        "vence_sugerido": (timezone.localtime() + timedelta(days=5)).strftime("%Y-%m-%dT23:59"),
+        "vence_maximo": (timezone.localtime() + timedelta(days=30)).strftime("%Y-%m-%dT23:59"),
+    })

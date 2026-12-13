@@ -12,9 +12,35 @@
   {% if periodo.publicado %}<span class="etiqueta"><i class="bi bi-eye me-1"></i>Visible para alumnos</span>{% endif %}
 </div>
 
+{% if prorroga %}
+<div class="alert alert-success d-flex gap-2 align-items-start"><i class="bi bi-calendar-check fs-5"></i>
+  <div><strong>Prórroga vigente hasta el {{ prorroga.vence|date:"d/m/Y H:i" }}.</strong> Puedes capturar y corregir calificaciones publicadas
+  (aparecen con borde de color). Cada corrección guarda la versión anterior, avisa al alumno por correo y le pide de nuevo su enterado.</div></div>
+{% elif solicitud %}
+<div class="alert alert-info d-flex gap-2 align-items-center"><i class="bi bi-hourglass-split fs-5"></i>
+  <div class="me-auto">Pediste prórroga el {{ solicitud.creada|date:"d/m/Y H:i" }}. Control escolar te responderá por correo.</div>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'maestro_prorrogas' %}">Ver mis prórrogas</a></div>
+{% elif es_docente and periodo.publicado or es_docente and bloqueado %}
+<div class="card shadow-sm mb-3 border-warning-subtle"><div class="card-body">
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <i class="bi bi-calendar-plus fs-4 text-marca"></i>
+    <div class="me-auto"><strong>{% if bloqueado %}La captura de este periodo está cerrada.{% else %}¿Necesitas corregir una calificación ya publicada?{% endif %}</strong>
+      <div class="small text-body-secondary">Pide una prórroga a control escolar. Al aprobarla podrás {% if bloqueado %}capturar y {% endif %}corregir hasta la fecha que te autoricen.</div></div>
+    <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#form-prorroga" aria-expanded="false">Solicitar prórroga</button>
+  </div>
+  {% if rechazada %}<div class="small text-danger mt-2"><i class="bi bi-x-circle me-1"></i>Tu última solicitud fue rechazada: {{ rechazada.respuesta }}</div>{% endif %}
+  <form method="post" action="{% url 'maestro_prorrogas' %}" class="collapse mt-3" id="form-prorroga" novalidate>{% csrf_token %}
+    <input type="hidden" name="asignacion" value="{{ asignacion.id }}"><input type="hidden" name="periodo" value="{{ periodo.id }}">
+    <input type="hidden" name="siguiente" value="{{ request.path }}">
+    <label class="form-label small" for="motivo-prorroga">Motivo</label>
+    <textarea class="form-control mb-2" id="motivo-prorroga" name="motivo" rows="2" minlength="15" required placeholder="Ej. Capturé mal la calificación de 3 alumnos / entregaron el proyecto final después del cierre"></textarea>
+    <button class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i>Enviar a control escolar</button>
+  </form>
+</div></div>
+{% else %}
 <div class="alert alert-info small d-flex gap-2 py-2"><i class="bi bi-info-circle-fill"></i>
-  <div>Las calificaciones ya publicadas no se editan aquí: se cambian respondiendo la solicitud de revisión del alumno.
-  <span class="d-none d-md-inline">Usa <kbd>Enter</kbd> o <kbd>↓</kbd> para pasar al siguiente alumno y <kbd>Ctrl</kbd>+<kbd>S</kbd> para guardar.</span></div></div>
+  <div>Usa <kbd>Enter</kbd> o <kbd>↓</kbd> para pasar al siguiente alumno y <kbd>Ctrl</kbd>+<kbd>S</kbd> para guardar.</div></div>
+{% endif %}
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
 <div class="input-group" style="max-width:360px">
@@ -38,7 +64,7 @@
       <td class="text-body-secondary">{{ forloop.counter }}</td><td>{{ f.matricula }}</td>
       <td>{{ f.nombre }}<input type="hidden" name="alumno_id" value="{{ f.alumno_id }}"></td>
       <td class="text-center"><div class="d-inline-block">
-        <input type="text" inputmode="decimal" class="form-control form-control-sm calif mx-auto" name="valor_{{ f.alumno_id }}" value="{{ f.valor }}"
+        <input type="text" inputmode="decimal" class="form-control form-control-sm calif mx-auto {% if f.corregible %}border-warning border-2{% endif %}" name="valor_{{ f.alumno_id }}" value="{{ f.valor }}"
                aria-label="Calificación de {{ f.nombre }}" autocomplete="off" {% if bloqueado or f.bloqueada %}disabled{% endif %}>
         <div class="invalid-feedback text-start"></div></div></td>
       <td class="text-center"><input type="number" min="0" class="form-control form-control-sm faltas mx-auto" name="faltas_{{ f.alumno_id }}" value="{{ f.faltas }}"
@@ -46,6 +72,7 @@
       <td><input type="text" maxlength="250" class="form-control form-control-sm obs" name="obs_{{ f.alumno_id }}" value="{{ f.observaciones }}"
                aria-label="Observaciones de {{ f.nombre }}" {% if bloqueado or f.bloqueada %}disabled{% endif %}></td>
       <td>{% if f.bloqueada %}<span class="etiqueta {% if f.estado == 'PUBLICADA' %}pendiente{% elif f.estado == 'EN_REVISION' or f.estado == 'ESCALADA' %}revision{% elif f.estado == 'DEFINITIVA' %}cerrada{% else %}ok{% endif %}">{{ f.estado_texto }}</span>
+          {% elif f.corregible %}<span class="etiqueta pendiente" title="{{ f.estado_texto }}"><i class="bi bi-pencil me-1"></i>Corregible (prórroga)</span>
           {% else %}<span class="small text-body-secondary">{{ f.estado_texto }}</span>{% endif %}</td>
     </tr>
   {% empty %}<tr><td colspan="7" class="text-center py-4 text-body-secondary">Este grupo no tiene alumnos.</td></tr>

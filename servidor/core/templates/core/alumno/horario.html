@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+{% block titulo %}Horario · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+<div class="no-imprimir">{% include "core/alumno/_subnav.html" %}</div>
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3"><div class="me-auto"><h1 class="mb-0">Mi horario</h1>
+  <div class="small text-body-secondary">{{ alumno.grupo }} {{ alumno.grupo.turno }} · ciclo {{ alumno.grupo.ciclo }}</div></div>
+  <button type="button" class="btn btn-outline-primary no-imprimir" id="btn-imprimir"><i class="bi bi-printer me-1"></i>Imprimir</button></div>
+<div class="row g-4">
+  <div class="col-xl-9">{% include "core/_horario_grid.html" with modo="alumno" vacio="Control escolar aún no publica el horario de tu grupo." %}</div>
+  <div class="col-xl-3 no-imprimir">
+    <h2 class="h6 mt-0">Hoy</h2>
+    {% for c in hoy %}<div class="clase c{{ c.color }} mb-2"><span class="m">{{ c.inicio|time:"H:i" }} · {{ c.asignacion.materia }}</span><span class="d">{{ c.aula|default:"sin aula" }}</span></div>
+    {% empty %}<p class="small text-body-secondary">Hoy no tienes clases.</p>{% endfor %}
+    <h2 class="h6 mt-4">Mi tutor</h2>
+    {% if tutor %}<div class="card shadow-sm"><div class="card-body">
+      <div class="fw-semibold">{{ tutor }}</div>{% if tutor.usuario.email %}<div class="small">{{ tutor.usuario.email }}</div>{% endif %}
+      {% if horario_tutor %}<div class="small text-body-secondary mt-1">Atiende: {% for h in horario_tutor %}{{ h.get_dia_display|slice:":3" }} {{ h.inicio|time:"H:i" }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+      <a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'alumno_agendar' tutor.id %}"><i class="bi bi-calendar-plus me-1"></i>Agendar tutoría</a>
+    </div></div>
+    {% if sesiones %}<ul class="list-unstyled small mt-2">{% for s in sesiones %}<li class="border-bottom py-1">{{ s.fecha|date:"d/m" }} · {{ s.tema }}{% if s.acuerdos %}<div class="text-body-secondary">Acuerdos: {{ s.acuerdos }}</div>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% else %}<p class="small text-body-secondary">Aún no tienes tutor asignado este ciclo.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script nonce="{{ CSP_NONCE }}">document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>{% endblock %}

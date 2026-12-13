@@ -776,3 +776,193 @@ class PruebasEvaluacionDocente(TestCase):
         r = self.entrar("mtra.lopez").get(f"/panel/evaluacion-docente/{self.cerrada.id}/")
         self.assertNotIn("Rosa López Cruz", [str(d["maestro"]) for d in r.context["d"]["docentes"]])
         self.assertIn("Pedro Reyes Santiago", [str(d["maestro"]) for d in r.context["d"]["docentes"]])
+
+
+# ====================================================================== prórrogas, horario, inventario, tutorías
+from datetime import time as _time  # noqa: E402
+
+from .models import Aula, Bien, ClaseHorario, Prorroga, SesionTutoria, Tutoria  # noqa: E402
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+                   EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class PruebasGestionEscolar(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+
+    def entrar(self, u):
+        c = Client()
+        clave = ("alumno123" if u.isdigit() else "maestro123" if "." in u else "admin123" if u == "admin"
+                 else "personal123")
+        self.assertTrue(c.login(username=u, password=clave))
+        return c
+
+    def _contexto(self):
+        p1 = Periodo.objects.get(ciclo__activo=True, orden=1)
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez", grupo__ciclo__activo=True).first()
+        return p1, asig
+
+    def _guardar(self, c, asig, p, alumno_id, valor, faltas=0):
+        return c.post(f"/maestro/captura/{asig.id}/{p.id}/", {"alumno_id": [alumno_id], f"valor_{alumno_id}": valor,
+                                                              f"faltas_{alumno_id}": faltas},
+                      HTTP_X_REQUESTED_WITH="fetch")
+
+    # ---------------- prórrogas
+    def test_prorroga_completa(self):
+        p1, asig = self._contexto()
+        p1.captura_abierta = False
+        p1.save()
+        cal = Calificacion.objects.filter(asignacion=asig, periodo=p1).first()
+        antes = cal.valor
+        nuevo = "6" if antes != Decimal("6.0") else "7"
+        d = self.entrar("mtra.lopez")
+        self.assertEqual(self._guardar(d, asig, p1, cal.alumno_id, nuevo, cal.faltas).status_code, 403)
+        with self.captureOnCommitCallbacks(execute=True):
+            d.post("/maestro/prorrogas/", {"asignacion": asig.id, "periodo": p1.id,
+                                           "motivo": "Error de captura en la calificación de un alumno"})
+        pr = Prorroga.objects.get(asignacion=asig, periodo=p1)
+        self.assertTrue(any("prórroga" in m.subject.lower() for m in mail.outbox))  # aviso a control escolar
+        # coordinación no la puede aprobar; control escolar sí
+        self.assertEqual(self.entrar("coordinacion").post("/panel/prorrogas/", {"prorroga": pr.id}).status_code, 403)
+        vence = (timezone.localtime() + _td(days=3)).strftime("%Y-%m-%dT%H:%M")
+        self.entrar("control").post("/panel/prorrogas/", {"prorroga": pr.id, "accion": "aprobar", "vence": vence})
+        pr.refresh_from_db()
+        self.assertTrue(pr.vigente)
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self._guardar(d, asig, p1, cal.alumno_id, nuevo, cal.faltas)
+        self.assertEqual(r.json()["guardadas"], 1)
+        cal.refresh_from_db()
+        self.assertEqual(cal.valor, Decimal(nuevo))
+        self.assertEqual(cal.version, 2)
+        self.assertEqual(cal.estado, Calificacion.PUBLICADA)        # vuelve a pedir enterado
+        self.assertEqual(cal.historial.count(), 2)                   # la versión anterior se conserva
+        self.assertTrue(cal.historial.filter(valor=antes).exists())
+        self.assertTrue(any("corregida" in m.subject.lower() for m in mail.outbox))
+        # otro docente no aprovecha la prórroga ajena
+        otra = Asignacion.objects.filter(maestro__usuario__username="mtro.reyes", grupo=asig.grupo).first()
+        c2 = Calificacion.objects.filter(asignacion=otra, periodo=p1).first()
+        self.assertEqual(self._guardar(self.entrar("mtro.reyes"), otra, p1, c2.alumno_id, "6").status_code, 403)
+
+    def test_prorroga_no_toca_actas_cerradas_ni_revisiones(self):
+        p1, asig = self._contexto()
+        cals = list(Calificacion.objects.filter(asignacion=asig, periodo=p1)[:2])
+        Calificacion.objects.filter(pk=cals[0].pk).update(estado=Calificacion.DEFINITIVA)
+        Calificacion.objects.filter(pk=cals[1].pk).update(estado=Calificacion.EN_REVISION)
+        Prorroga.objects.create(maestro=asig.maestro, asignacion=asig, periodo=p1, motivo="x" * 20,
+                                estado=Prorroga.APROBADA, vence=timezone.now() + _td(days=1))
+        d = self.entrar("mtra.lopez")
+        for c in cals:
+            r = self._guardar(d, asig, p1, c.alumno_id, "5", c.faltas)
+            self.assertEqual(r.json()["guardadas"], 0)
+            self.assertEqual(len(r.json()["errores"]), 1)
+
+    def test_prorroga_vencida_no_sirve_y_tope_de_dias(self):
+        p1, asig = self._contexto()
+        p1.captura_abierta = False
+        p1.save()
+        Prorroga.objects.create(maestro=asig.maestro, asignacion=asig, periodo=p1, motivo="x" * 20,
+                                estado=Prorroga.APROBADA, vence=timezone.now() - _td(minutes=1))
+        cal = Calificacion.objects.filter(asignacion=asig, periodo=p1).first()
+        self.assertEqual(self._guardar(self.entrar("mtra.lopez"), asig, p1, cal.alumno_id, "6").status_code, 403)
+        pend = Prorroga.objects.filter(estado=Prorroga.SOLICITADA).first()  # la de la demo
+        self.entrar("control").post("/panel/prorrogas/", {"prorroga": pend.id, "accion": "aprobar",
+                                                          "vence": "2099-01-01T08:00"})
+        pend.refresh_from_db()
+        self.assertEqual(pend.estado, Prorroga.SOLICITADA)
+
+    def test_prorroga_tambien_por_api_del_programa(self):
+        p1, asig = self._contexto()
+        p1.captura_abierta = False
+        p1.save()
+        Prorroga.objects.create(maestro=asig.maestro, asignacion=asig, periodo=p1, motivo="x" * 20,
+                                estado=Prorroga.APROBADA, vence=timezone.now() + _td(days=1))
+        t = self.client.post("/api/login", json.dumps({"usuario": "mtra.lopez", "contrasena": "maestro123"}),
+                             content_type="application/json").json()["token"]
+        datos = self.client.get(f"/api/calificaciones/{asig.id}/{p1.id}", HTTP_AUTHORIZATION=f"Token {t}").json()
+        self.assertTrue(datos["captura_abierta"])
+        self.assertFalse(any(a["bloqueada"] for a in datos["alumnos"] if a["estado"] == "PUBLICADA"))
+
+    # ---------------- horario de clases
+    def test_horario_detecta_empalmes(self):
+        from . import horarios
+        c = ClaseHorario.objects.filter(asignacion__grupo__ciclo__activo=True).select_related("asignacion").first()
+        otra_del_grupo = Asignacion.objects.filter(grupo=c.asignacion.grupo).exclude(pk=c.asignacion_id).first()
+        with self.assertRaises(horarios.ErrorHorario):  # mismo grupo a la misma hora
+            horarios.agregar(otra_del_grupo, None, c.dia, c.inicio, c.fin)
+        otro_grupo = Asignacion.objects.filter(grupo__ciclo__activo=True, maestro=c.asignacion.maestro) \
+            .exclude(grupo=c.asignacion.grupo).first()
+        with self.assertRaises(horarios.ErrorHorario):  # mismo docente en dos grupos
+            horarios.agregar(otro_grupo, None, c.dia, c.inicio, c.fin)
+        libre = horarios.agregar(otra_del_grupo, None, 5, _time(9, 0), _time(10, 0))  # sábado libre
+        self.assertTrue(libre.pk)
+        r = self.entrar("coordinacion").post("/panel/horario-clases/", {
+            "asignacion": otra_del_grupo.id, "dia": [c.dia], "inicio": c.inicio.strftime("%H:%M"),
+            "fin": c.fin.strftime("%H:%M")})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(ClaseHorario.objects.filter(asignacion=otra_del_grupo, dia=c.dia, inicio=c.inicio).count(), 0)
+
+    def test_alumno_y_docente_ven_su_horario(self):
+        r = self.entrar("26001").get("/alumno/horario/")
+        self.assertIsNotNone(r.context["tabla"])
+        self.assertIsNotNone(r.context["tutor"])
+        r = self.entrar("mtra.lopez").get("/maestro/horario/")
+        self.assertIsNotNone(r.context["tabla"])
+        self.assertEqual(self.entrar("direccion").post("/panel/horario-clases/", {"borrar": 1}).status_code, 302)
+        self.assertTrue(ClaseHorario.objects.filter(pk=1).exists())  # dirección solo consulta
+
+    # ---------------- inventario
+    def test_inventario_alta_traslado_y_baja(self):
+        c = self.entrar("recursos")
+        aula = Aula.objects.get(nombre="Biblioteca")
+        c.post("/panel/inventario/nuevo/", {"numero_inventario": "inv-90001", "nombre": "Mesa de lectura",
+                                            "categoria": "MOBILIARIO", "aula": aula.id, "costo": "$2,350.50"})
+        b = Bien.objects.get(numero_inventario="INV-90001")
+        self.assertEqual(b.costo, Decimal("2350.50"))
+        c.post("/panel/inventario/nuevo/", {"numero_inventario": "INV-90001", "nombre": "Duplicado"})
+        self.assertEqual(Bien.objects.filter(numero_inventario="INV-90001").count(), 1)
+        otra = Aula.objects.get(nombre="Aula 3")
+        c.post(f"/panel/inventario/{b.id}/", {"numero_inventario": b.numero_inventario, "nombre": b.nombre,
+                                               "categoria": b.categoria, "aula": otra.id, "estado": "REGULAR"})
+        tipos = list(b.movimientos.values_list("tipo", flat=True))
+        self.assertIn("TRASLADO", tipos)
+        self.assertIn("ESTADO", tipos)
+        c.post(f"/panel/inventario/{b.id}/", {"accion": "baja", "motivo": "Se rompió una pata"})
+        b.refresh_from_db()
+        self.assertEqual(b.estado, Bien.BAJA)
+        r = c.get("/panel/inventario/?exportar=1")
+        self.assertEqual(r["Content-Type"], "text/csv; charset=utf-8")
+        # dirección consulta pero no da de alta
+        self.assertEqual(self.entrar("direccion").get("/panel/inventario/").status_code, 200)
+        self.assertEqual(self.entrar("direccion").get("/panel/inventario/nuevo/").status_code, 403)
+
+    # ---------------- tutorías
+    def test_tutorias(self):
+        coord = self.entrar("coordinacion")
+        reyes = Maestro.objects.get(usuario__username="mtro.reyes")
+        al = Alumno.objects.get(matricula="26001")
+        coord.post("/panel/tutorias/", {"tutor": reyes.id, "alumnos": [al.id]})
+        self.assertEqual(Tutoria.objects.get(alumno=al, ciclo__activo=True).tutor, reyes)
+        d = self.entrar("mtro.reyes")
+        d.post("/maestro/tutorias/", {"alumnos": [al.id], "fecha": timezone.localdate().isoformat(),
+                                      "tema": "Hábitos de estudio", "acuerdos": "Leer 20 minutos diarios",
+                                      "notas": "Comentó problemas en casa", "canalizacion": "PSICOPEDAGOGIA"})
+        s = SesionTutoria.objects.get(tema="Hábitos de estudio")
+        self.assertEqual(s.modalidad, SesionTutoria.INDIVIDUAL)
+        # no puede registrar sesiones con alumnos que no son sus tutorados
+        ajeno = Alumno.objects.exclude(tutorias__tutor=reyes).first()
+        d.post("/maestro/tutorias/", {"alumnos": [ajeno.id], "fecha": timezone.localdate().isoformat(), "tema": "X"})
+        self.assertFalse(SesionTutoria.objects.filter(tema="X").exists())
+        # el alumno ve los acuerdos pero no las notas privadas; coordinación tampoco las ve
+        r = self.entrar("26001").get("/alumno/horario/")
+        self.assertContains(r, "Leer 20 minutos diarios")
+        self.assertNotContains(r, "problemas en casa")
+        self.assertNotContains(coord.get("/panel/tutorias/"), "problemas en casa")
+        # y puede agendar cita con su tutor aunque no le dé clase
+        from .citas import maestros_del_alumno
+        self.assertTrue(maestros_del_alumno(al).filter(pk=reyes.id).exists())

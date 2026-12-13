@@ -259,7 +259,10 @@ class Aplicacion(tk.Tk):
                 if c:
                     a["valor"], a["faltas"], a["observaciones"] = c["valor"], c["faltas"], c["observaciones"]
         self.dibujar_tabla(datos)
-        estado = "Captura abierta" if datos["captura_abierta"] else "Captura CERRADA (solo lectura)"
+        if datos.get("prorroga_vence"):
+            estado = f"Prórroga hasta {datos['prorroga_vence'][8:10]}/{datos['prorroga_vence'][5:7]} {datos['prorroga_vence'][11:16]}"
+        else:
+            estado = "Captura abierta" if datos["captura_abierta"] else "Captura CERRADA (solo lectura)"
         self.lbl_info.config(text=f"{datos['materia']} · {datos['grupo']} · {datos['periodo']} · {estado} · {len(datos['alumnos'])} alumnos")
         self.btn_guardar.config(state="normal" if datos["captura_abierta"] else "disabled")
         self.modificado = False
@@ -316,10 +319,18 @@ class Aplicacion(tk.Tk):
         if editables and editable == "normal":
             editables[0]["e_cal"].focus_set()
         bloqueadas = len(self.filas) - len(editables)
-        if bloqueadas:
+        if not datos["captura_abierta"]:
             self.after(10, lambda: self.estado(
-                f"{bloqueadas} calificación(es) ya publicadas: no se editan aquí. Si un alumno pide revisión, "
-                "respóndela en la página web (Captura → Solicitudes de revisión)."))
+                "La captura está cerrada. Si necesitas capturar o corregir, pide una prórroga en la página web "
+                "(Mis materias → Prórrogas); cuando control escolar la apruebe podrás hacerlo aquí."))
+        elif datos.get("prorroga_vence"):
+            self.after(10, lambda: self.estado(
+                "Tienes prórroga: puedes corregir calificaciones publicadas. Al guardar, el alumno recibe un aviso "
+                "y vuelve a dar su enterado.", VERDE))
+        elif bloqueadas:
+            self.after(10, lambda: self.estado(
+                f"{bloqueadas} calificación(es) ya publicadas: no se editan aquí. Para corregirlas pide una prórroga "
+                "en la página web; si un alumno pidió revisión, respóndela ahí."))
 
     def _siguiente(self, n):
         paso = 1 if n >= 0 else -1

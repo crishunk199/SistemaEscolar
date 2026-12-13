@@ -2,7 +2,10 @@
 {% block titulo %}Mi horario de atención · {{ NOMBRE_ESCUELA }}{% endblock %}
 {% block contenido %}
 {% include "core/maestro/_subnav.html" %}
-<h1>Mi horario de atención</h1>
+<h1>Mi horario</h1>
+<h2 class="h5">Clases</h2>
+<div class="mb-4">{% include "core/_horario_grid.html" with modo="docente" vacio="Coordinación aún no publica tu horario de clases." %}</div>
+<h2 class="h5">Horario de atención (aclaraciones, asesorías y tutorías)</h2>
 <p class="text-body-secondary">En estos bloques tus alumnos pueden agendar citas para aclaraciones o asesoría. El sistema los divide en espacios del tamaño que elijas y salta los días inhábiles.</p>
 <div class="row g-4">
   <div class="col-lg-5">

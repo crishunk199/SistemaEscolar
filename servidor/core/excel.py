@@ -63,7 +63,7 @@ def plantilla(user, periodo, asignaciones):
             c = ws.cell(row=FILA_ENCABEZADO, column=col, value=titulo)
             c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor=barro)
             c.alignment = Alignment(horizontal="center")
-        filas = lista_captura(asig, periodo)
+        filas = lista_captura(asig, periodo, user)
         for i, f in enumerate(filas, start=FILA_ENCABEZADO + 1):
             valor = Decimal(f["valor"]) if f["valor"] else None
             ws.append([f["alumno_id"], f["matricula"], f["nombre"], float(valor) if valor is not None else None,
@@ -184,7 +184,7 @@ def leer(user, contenido, periodo=None, asignacion=None):
         n_enc, mapa = _encabezados(ws)
         if not mapa:
             raise ErrorExcel(f"En la hoja «{ws.title}» no encontré las columnas Matrícula y Calificación.")
-        actuales = {f["alumno_id"]: f for f in lista_captura(asig, per)}
+        actuales = {f["alumno_id"]: f for f in lista_captura(asig, per, user)}
         por_matricula = {f["matricula"].lower(): f for f in actuales.values()}
         renglones, vistos = [], set()
         for fila in ws.iter_rows(min_row=n_enc + 1, values_only=True):

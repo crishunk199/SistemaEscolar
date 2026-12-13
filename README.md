@@ -39,6 +39,7 @@ Abre http://127.0.0.1:8000
 | Dirección | `direccion` | `personal123` |
 | Control escolar | `control` | `personal123` |
 | Coordinación académica | `coordinacion` | `personal123` |
+| Recursos materiales | `recursos` | `personal123` |
 | Docente | `mtra.lopez` | `maestro123` |
 | Alumno (con historial de un ciclo anterior: `26011`…`26020`) | `26001` | `alumno123` |
 
@@ -113,10 +114,11 @@ como en openSIS, Gibbon u OpenEduCat). Una cuenta puede tener varios roles; por 
 |---|---|
 | **Administrador general** | Todo. Es el único que da de alta al personal y le asigna roles (**Gestión → Personal y roles**), y el único que entra a la configuración técnica (`/administracion/`). |
 | **Dirección** | Consulta el panel, el avance, los enterados y las actas, la bitácora y los **resultados de la evaluación docente**. Publica avisos. |
-| **Control escolar** | Alumnos (alta, importación, ficha, bajas), periodos (abrir y cerrar captura, publicar), enterados presenciales, cierre de actas, rectificaciones, **trámites** (constancias y kárdex ya llenos, tamaño carta), días inhábiles y contraseñas de alumnos y docentes. |
-| **Coordinación académica** | Docentes, **asignación de materias**, revisiones escaladas, docentes que no respondieron a tiempo, citas de aclaración y **evaluación docente** (la abre y ve resultados). |
-| **Docente** | Sus materias: captura en pantalla, **por Excel** o con el programa; **aclaraciones y citas** con su horario de atención. |
-| **Alumno** | Inicio con lo que tiene pendiente, calificaciones, **historial académico** de todos sus ciclos, **trámites** y **citas** con sus docentes. |
+| **Control escolar** | **Prórrogas** de captura, alumnos (alta, importación, ficha, bajas), periodos (abrir y cerrar captura, publicar), enterados presenciales, cierre de actas, rectificaciones, **trámites** (constancias y kárdex ya llenos, tamaño carta), días inhábiles y contraseñas de alumnos y docentes. |
+| **Coordinación académica** | Docentes, **asignación de materias**, **horario de clases**, **tutorías**, revisiones escaladas, docentes que no respondieron a tiempo, citas de aclaración y **evaluación docente** (la abre y ve resultados). |
+| **Recursos materiales** | **Aulas y espacios**, **mobiliario y equipo** (alta, ubicación, resguardo, traslados, bajas, hoja de resguardo para firmar). |
+| **Docente** | Sus materias: captura en pantalla, **por Excel** o con el programa; **prórrogas** para capturar o corregir fuera de tiempo; **aclaraciones y citas**; **tutorías**; su horario. |
+| **Alumno** | Inicio con lo que tiene pendiente, calificaciones, **horario de clases y su tutor**, **historial académico** de todos sus ciclos, **trámites** y **citas** con sus docentes. |
 
 Orden del ciclo:
 
@@ -130,6 +132,29 @@ Orden del ciclo:
 6. Los alumnos dan su enterado o piden revisión. El docente responde en **Aclaraciones**, y puede **citar** al alumno.
    Los alumnos también pueden **agendar** una cita en el horario de atención que el docente publica en **Mi horario**.
 7. **Control escolar → Enterados y actas:** cierra las actas. Imprime boletas o exporta a Excel desde el Panel.
+
+## Prórrogas: subir o corregir calificaciones fuera de tiempo
+
+1. El docente la pide desde la captura de la materia (o en **Prórrogas**), con el motivo.
+2. **Control escolar → Prórrogas** la aprueba hasta una fecha (máximo 30 días) o la rechaza con respuesta. Al docente le llega un correo.
+3. Mientras está vigente, el docente captura aunque la captura esté cerrada y **corrige calificaciones ya publicadas**,
+   en pantalla, por Excel o con el programa. Cada corrección guarda la versión anterior en el historial,
+   avisa al alumno por correo (valor anterior y nuevo) y le pide de nuevo su enterado con un plazo nuevo.
+4. No sirve para actas cerradas (eso es una rectificación de control escolar) ni para calificaciones con
+   revisión abierta (se responden desde la revisión).
+
+## Horario de clases, aulas, mobiliario y tutorías
+
+- **Horario de clases** (coordinación o control escolar): por grupo se agregan las sesiones de cada materia (días, hora, aula).
+  El sistema no guarda una clase si el grupo, el docente o el aula ya están ocupados a esa hora, y dice con qué choca.
+  Se consulta por grupo, por docente o por aula, y se imprime. Alumnos y docentes ven su horario; el alumno ve sus clases de hoy en su inicio.
+- **Aulas y espacios** y **mobiliario e inventario** (recursos materiales): número de inventario, categoría, marca, serie,
+  ubicación, resguardo, estado, fecha y costo. Cada traslado, cambio de estado o de resguardo y cada baja queda en el
+  historial del bien. Se exporta a Excel y se imprime la **hoja de resguardo** de cada aula para firmar. Dirección solo consulta.
+- **Tutorías** (coordinación asigna tutores por grupo o por alumno): el tutor ve a sus tutorados con su promedio, materias en
+  riesgo y faltas, registra sesiones individuales o grupales con acuerdos (los ve el alumno), notas privadas (solo el tutor),
+  canalización y fecha de seguimiento. El alumno ve a su tutor y puede agendarle cita. Coordinación ve cuántos alumnos
+  ha atendido cada tutor y las canalizaciones.
 
 ## Evaluación docente (fin de semestre, anónima)
 
@@ -254,6 +279,9 @@ servidor/
   core/roles.py        roles del personal y qué puede hacer cada uno (un solo lugar para los permisos)
   core/servicios.py    reglas de captura (rango 5–10, permisos, captura cerrada) y cálculo de promedios
   core/excel.py        plantilla .xlsx por docente, lectura con vista previa y guardado
+  core/prorrogas.py    prórrogas: solicitar, aprobar, corregir publicadas con versión y aviso
+  core/horarios.py     horario de clases y revisión de empalmes (grupo, docente, aula)
+  core/views_recursos.py horario de clases, aulas, inventario y tutorías (lado administrativo)
   core/citas.py        espacios libres del horario de atención, agendar, confirmar, reprogramar
   core/flujo.py        enterado, revisiones, actas con folio y QR, bitácora encadenada
   core/views_alumno.py portal del alumno: inicio, calificaciones, historial, trámites, citas

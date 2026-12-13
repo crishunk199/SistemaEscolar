@@ -64,11 +64,15 @@ def inicio(request):
     aprobadas = sum(1 for m in materias if m["promedio"] is not None and m["promedio"] >= 6)
     riesgo = [m for m in materias if m["riesgo"]]
 
+    from . import horarios
     from .evaluacion import pendientes_de
+    from .models import ClaseHorario
     eval_abierta, eval_faltan = pendientes_de(alumno)
+    clases_hoy = horarios.de_hoy(ClaseHorario.objects.filter(asignacion__grupo_id=alumno.grupo_id).select_related(
+        "asignacion__materia", "aula"), timezone.localdate()) if alumno.grupo_id else []
     ahora = timezone.now()
     return render(request, "core/alumno/inicio.html", {
-        "eval_abierta": eval_abierta, "eval_faltan": eval_faltan,
+        "eval_abierta": eval_abierta, "eval_faltan": eval_faltan, "clases_hoy": clases_hoy, "tutor": tutor_de(alumno),
         "alumno": alumno,
         "b": b,
         "materias": materias,
@@ -282,4 +286,27 @@ def evaluar(request, evaluacion_id, asignacion_id):
             messages.error(request, str(err))
     return render(request, "core/alumno/evaluar.html", {
         "alumno": alumno, "ev": e, "asig": materia["asignacion"], "escala": ev.ESCALA,
+    })
+
+
+def tutor_de(alumno):
+    from .models import Tutoria
+    if not alumno.grupo_id:
+        return None
+    t = Tutoria.objects.filter(alumno=alumno, ciclo_id=alumno.grupo.ciclo_id).select_related("tutor__usuario").first()
+    return t.tutor if t else None
+
+
+@login_required
+def horario(request):
+    from . import horarios
+    from .models import ClaseHorario, SesionTutoria
+    alumno = _alumno(request)
+    clases = list(ClaseHorario.objects.filter(asignacion__grupo_id=alumno.grupo_id).select_related(
+        "asignacion__materia", "asignacion__maestro__usuario", "aula")) if alumno.grupo_id else []
+    tutor = tutor_de(alumno)
+    return render(request, "core/alumno/horario.html", {
+        "alumno": alumno, "tabla": horarios.tabla(clases), "hoy": horarios.de_hoy(clases, timezone.localdate()),
+        "tutor": tutor, "horario_tutor": tutor.horarios.filter(activo=True) if tutor else [],
+        "sesiones": SesionTutoria.objects.filter(alumnos=alumno).select_related("tutor__usuario")[:10],
     })

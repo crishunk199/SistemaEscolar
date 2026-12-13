@@ -133,13 +133,16 @@ def calificaciones(request, asignacion_id, periodo_id):
         return err
 
     if request.method == "GET":
+        from .prorrogas import vigente
+        prorroga = vigente(request.user, asignacion, periodo)
         return JsonResponse({
             "ok": True,
             "materia": asignacion.materia.nombre,
             "grupo": str(asignacion.grupo),
             "periodo": periodo.nombre,
-            "captura_abierta": periodo.captura_abierta or es_root(request.user),
-            "alumnos": lista_captura(asignacion, periodo),
+            "captura_abierta": periodo.captura_abierta or es_root(request.user) or bool(prorroga),
+            "prorroga_vence": prorroga.vence.isoformat() if prorroga else None,
+            "alumnos": lista_captura(asignacion, periodo, request.user),
         })
 
     if request.method == "POST":

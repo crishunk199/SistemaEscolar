@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}
+{% block titulo %}Tutorías · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/maestro/_subnav.html" %}
+<h1>Mis tutorados</h1>
+{% if pendientes_seguimiento %}<div class="alert alert-warning small"><i class="bi bi-bell me-1"></i>Seguimientos pendientes: {% for s in pendientes_seguimiento %}{{ s.tema }} ({{ s.seguimiento|date:"d/m" }}){% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+{% if not filas %}
+  <div class="text-center py-5 text-body-secondary"><i class="bi bi-person-hearts display-5 d-block mb-3"></i>Coordinación académica aún no te asigna tutorados en este ciclo.</div>
+{% else %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="tabla-scroll"><table>
+      <thead><tr><th>Tutorado</th><th class="num">Promedio</th><th class="num">Faltas</th><th>Atención</th></tr></thead>
+      <tbody>{% for f in filas %}<tr>
+        <td class="fw-semibold">{{ f.alumno.nombre_completo }}<div class="small text-body-secondary fw-normal">{{ f.alumno.matricula }} · {{ f.alumno.grupo }}{% if f.alumno.usuario.email %} · {{ f.alumno.usuario.email }}{% endif %}</div>
+          {% if f.riesgo %}<div class="small text-danger fw-normal"><i class="bi bi-exclamation-triangle me-1"></i>En riesgo: {{ f.riesgo|join:", " }}</div>{% endif %}</td>
+        <td class="num {% if f.promedio and f.promedio < 7 %}reprobada{% endif %}">{{ f.promedio|default:"–" }}</td><td class="num">{{ f.faltas }}</td>
+        <td>{% if f.ultima %}<span class="etiqueta ok">{{ f.ultima|date:"d/m" }}</span>{% else %}<span class="etiqueta pendiente">Sin sesión</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="col-xl-5">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Registrar sesión</h2>
+      <label class="form-label small" for="alumnos">Tutorados (uno = individual, varios = grupal)</label>
+      <select class="form-select mb-2" id="alumnos" name="alumnos" multiple size="5" required>{% for f in filas %}<option value="{{ f.alumno.id }}">{{ f.alumno.nombre_completo }}</option>{% endfor %}</select>
+      <div class="row g-2 mb-2"><div class="col-6"><label class="form-label small" for="fecha">Fecha</label><input type="date" class="form-control" id="fecha" name="fecha" value="{{ hoy|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" required></div>
+        <div class="col-6"><label class="form-label small" for="seguimiento">Seguimiento</label><input type="date" class="form-control" id="seguimiento" name="seguimiento"></div></div>
+      <label class="form-label small" for="tema">Tema</label><input class="form-control mb-2" id="tema" name="tema" maxlength="160" required placeholder="Ej. Organización del tiempo para el periodo de exámenes">
+      <label class="form-label small" for="acuerdos">Acuerdos (los ve el alumno)</label><textarea class="form-control mb-2" id="acuerdos" name="acuerdos" rows="2"></textarea>
+      <label class="form-label small" for="notas">Notas privadas (solo tú)</label><textarea class="form-control mb-2" id="notas" name="notas" rows="2"></textarea>
+      <label class="form-label small" for="canal">Canalización</label>
+      <select class="form-select" id="canal" name="canalizacion">{% for k, n in canalizaciones %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+    </div><div class="card-footer text-end"><button class="btn btn-primary"><i class="bi bi-journal-plus me-1"></i>Registrar</button></div></form>
+  </div>
+</div>
+<h2 class="h5 mt-4">Sesiones del ciclo</h2>
+<ul class="linea-tiempo">{% for s in sesiones %}<li><span class="punto"><i class="bi {% if s.modalidad == 'GRUPAL' %}bi-people{% else %}bi-person{% endif %}"></i></span>
+  <div class="fecha">{{ s.fecha|date:"d/m/Y" }} · {{ s.get_modalidad_display }}{% if s.canalizacion %} · canalizado a {{ s.get_canalizacion_display|lower }}{% endif %}</div>
+  <div class="fw-semibold">{{ s.tema }}
+    <form method="post" class="d-inline" data-confirmar="¿Eliminar esta sesión?">{% csrf_token %}<button class="btn btn-link btn-sm p-0 text-danger ms-1" name="borrar" value="{{ s.id }}" aria-label="Eliminar"><i class="bi bi-trash"></i></button></form></div>
+  <div class="small">{% for a in s.alumnos.all %}{{ a.nombre_completo }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+  {% if s.acuerdos %}<div class="small"><em>Acuerdos:</em> {{ s.acuerdos }}</div>{% endif %}
+  {% if s.notas_privadas %}<div class="small text-body-secondary"><i class="bi bi-lock me-1"></i>{{ s.notas_privadas }}</div>{% endif %}</li>
+{% empty %}<li class="text-body-secondary list-unstyled ps-0">Aún no registras sesiones.</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

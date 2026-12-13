@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}
+{% block titulo %}{% if b %}{{ b.numero_inventario }}{% else %}Alta de bien{% endif %} · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% url 'gestion_inventario' as u_inv %}{% include "core/gestion/_migas.html" with padre="Inventario" padre_url=u_inv actual=b.numero_inventario|default:"Alta" %}
+<h1>{% if b %}{{ b.nombre }} <span class="fw-normal text-body-secondary fs-5">· {{ b.numero_inventario }}</span>{% else %}Dar de alta mobiliario o equipo{% endif %}</h1>
+{% if b.estado == "BAJA" %}<div class="alert alert-secondary"><i class="bi bi-archive me-1"></i>Este bien está dado de baja.</div>{% endif %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-5"><label class="form-label small" for="num">Número de inventario</label><input class="form-control text-uppercase" id="num" name="numero_inventario" value="{{ b.numero_inventario|default:siguiente }}" required maxlength="40"></div>
+        <div class="col-md-7"><label class="form-label small" for="nombre">Nombre</label><input class="form-control" id="nombre" name="nombre" value="{{ b.nombre }}" required maxlength="120" placeholder="Ej. Silla con paleta"></div>
+        <div class="col-md-4"><label class="form-label small" for="cat">Categoría</label><select class="form-select" id="cat" name="categoria">{% for k, n in categorias %}<option value="{{ k }}" {% if b.categoria == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-md-4"><label class="form-label small" for="marca">Marca</label><input class="form-control" id="marca" name="marca" value="{{ b.marca }}" maxlength="60"></div>
+        <div class="col-md-4"><label class="form-label small" for="modelo">Modelo</label><input class="form-control" id="modelo" name="modelo" value="{{ b.modelo }}" maxlength="60"></div>
+        <div class="col-md-6"><label class="form-label small" for="serie">Número de serie</label><input class="form-control" id="serie" name="serie" value="{{ b.serie }}" maxlength="80"></div>
+        <div class="col-md-6"><label class="form-label small" for="aula">Ubicación</label><select class="form-select" id="aula" name="aula"><option value="">Sin ubicación</option>{% for a in aulas %}<option value="{{ a.id }}" {% if b.aula_id == a.id %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+        <div class="col-md-6"><label class="form-label small" for="resp">Resguardo a cargo de</label><input class="form-control" id="resp" name="responsable" value="{{ b.responsable }}" maxlength="120" placeholder="Persona responsable"></div>
+        <div class="col-md-6"><label class="form-label small" for="estado">Estado</label><select class="form-select" id="estado" name="estado" {% if b.estado == "BAJA" %}disabled{% endif %}>{% for k, n in estados %}<option value="{{ k }}" {% if b.estado == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+        <div class="col-md-6"><label class="form-label small" for="fecha">Fecha de adquisición</label><input type="date" class="form-control" id="fecha" name="fecha_adquisicion" value="{{ b.fecha_adquisicion|date:'Y-m-d' }}"></div>
+        <div class="col-md-6"><label class="form-label small" for="costo">Costo</label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" inputmode="decimal" id="costo" name="costo" value="{{ b.costo|default:'' }}"></div></div>
+        <div class="col-12"><label class="form-label small" for="notas">Notas</label><textarea class="form-control" id="notas" name="notas" rows="2">{{ b.notas }}</textarea></div>
+      </div>
+    </div><div class="card-footer d-flex flex-wrap justify-content-end gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'gestion_inventario' %}">Volver</a>
+      {% if not b %}<button class="btn btn-outline-primary" name="otro" value="1">Guardar y dar de alta otro</button>{% endif %}
+      <button class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Guardar</button></div></form>
+  </div>
+  {% if b %}
+  <div class="col-lg-5">
+    <h2 class="h5 mt-0">Historial</h2>
+    <ul class="linea-tiempo">{% for m in movimientos %}<li><span class="punto"><i class="bi {% if m.tipo == 'ALTA' %}bi-plus-lg{% elif m.tipo == 'TRASLADO' %}bi-arrow-left-right{% elif m.tipo == 'BAJA' %}bi-archive{% else %}bi-pencil{% endif %}"></i></span>
+      <div class="fecha">{{ m.fecha|date:"d/m/Y H:i" }} · {{ m.usuario.username|default:"" }}</div><div>{{ m.detalle }}</div></li>{% endfor %}</ul>
+    {% if b.estado != "BAJA" %}
+    <form method="post" class="card border-danger-subtle mt-3" data-confirmar="El bien quedará como dado de baja (no se borra su registro).">{% csrf_token %}<input type="hidden" name="accion" value="baja"><div class="card-body">
+      <h3 class="h6 mt-0 text-danger">Dar de baja</h3>
+      <input class="form-control form-control-sm mb-2" name="motivo" placeholder="Motivo (ej. roto sin reparación, dictamen 12/2026)" required>
+      <button class="btn btn-sm btn-outline-danger">Dar de baja</button></div></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

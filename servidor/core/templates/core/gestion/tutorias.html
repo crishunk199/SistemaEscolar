@@ -1,0 +1,39 @@
+{% extends "core/base.html" %}
+{% block titulo %}Tutorías · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Tutorías" %}
+<h1>Tutorías · ciclo {{ ciclo|default:"" }}</h1>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Tutores</div><div class="cifra">{{ por_tutor|length }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Sesiones registradas</div><div class="cifra">{{ total_sesiones }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Alumnos sin tutor</div><div class="cifra {% if sin_tutor %}text-danger{% endif %}">{{ sin_tutor|length }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tarjeta-cifra h-100"><div class="small text-body-secondary">Canalizaciones</div><div class="cifra">{% for c in canalizaciones %}{{ c.n|add:0 }}{% if not forloop.last %}+{% endif %}{% empty %}0{% endfor %}</div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Asignar tutor</h2>
+      <label class="form-label small" for="tutor">Docente tutor</label>
+      <select class="form-select mb-2" id="tutor" name="tutor" required>{% for m in maestros %}<option value="{{ m.id }}">{{ m }}</option>{% endfor %}</select>
+      <label class="form-label small" for="grupo">A todo un grupo</label>
+      <select class="form-select mb-2" id="grupo" name="grupo"><option value="">— o elige alumnos abajo —</option>{% for g in grupos %}<option value="{{ g.id }}">Grupo {{ g }} {{ g.turno }}</option>{% endfor %}</select>
+      {% if sin_tutor %}<label class="form-label small" for="alumnos">Alumnos sin tutor</label>
+      <select class="form-select" id="alumnos" name="alumnos" multiple size="6">{% for a in sin_tutor %}<option value="{{ a.id }}">{{ a.nombre_completo }} · {{ a.grupo }}</option>{% endfor %}</select>
+      <div class="form-text">Ctrl + clic para elegir varios. Si eliges un grupo, se asigna a todo el grupo (también cambia el tutor de quienes ya tenían).</div>{% endif %}
+    </div><div class="card-footer text-end"><button class="btn btn-primary">Asignar</button></div></form>
+  </div>
+  <div class="col-lg-7">
+    <h2 class="h5 mt-0">Atención por tutor</h2>
+    <div class="tabla-scroll"><table><thead><tr><th>Tutor</th><th class="num">Tutorados</th><th>Atendidos</th><th class="num">Sesiones</th><th class="num">Canaliz.</th></tr></thead><tbody>
+    {% for t in por_tutor %}<tr><td class="fw-semibold">{{ t.tutor }}</td><td class="num">{{ t.tutorados }}</td>
+      <td style="min-width:130px"><div class="d-flex align-items-center gap-2"><div class="medidor flex-grow-1"><span style="width:{% widthratio t.atendidos t.tutorados|default:1 100 %}%"></span></div><span class="small">{{ t.atendidos }}</span></div></td>
+      <td class="num">{{ t.sesiones }}</td><td class="num">{{ t.canalizaciones }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="text-center text-body-secondary py-3">Aún no hay tutores asignados.</td></tr>{% endfor %}</tbody></table></div>
+    {% if canalizaciones %}<h2 class="h6 mt-4">Canalizaciones del ciclo</h2>
+      <div class="d-flex flex-wrap gap-2">{% for c in canalizaciones %}{% for k, n in etiquetas_canal.items %}{% if k == c.canalizacion %}<span class="etiqueta">{{ n }}: {{ c.n }}</span>{% endif %}{% endfor %}{% endfor %}</div>{% endif %}
+    <h2 class="h6 mt-4">Sesiones recientes</h2>
+    <ul class="list-unstyled small">{% for s in sesiones_recientes %}<li class="border-bottom py-1">{{ s.fecha|date:"d/m" }} · <strong>{{ s.tutor }}</strong> · {{ s.get_modalidad_display }} ({{ s.alumnos.all|length }}) · {{ s.tema }}{% if s.canalizacion %} · <span class="etiqueta pendiente">{{ s.get_canalizacion_display }}</span>{% endif %}</li>{% empty %}<li class="text-body-secondary">Sin sesiones.</li>{% endfor %}</ul>
+    <p class="small text-body-secondary">Las notas privadas de cada sesión solo las ve el tutor que la registró.</p>
+  </div>
+</div>
+{% endblock %}

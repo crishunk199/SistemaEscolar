@@ -17,10 +17,12 @@ class ErrorCita(Exception):
 
 
 def maestros_del_alumno(alumno):
-    """Docentes que le dan clase al alumno en su grupo actual."""
+    """Docentes que le dan clase al alumno en su grupo actual, y su tutor del ciclo."""
     if not alumno.grupo_id:
         return Maestro.objects.none()
-    ids = Asignacion.objects.filter(grupo_id=alumno.grupo_id).values_list("maestro_id", flat=True)
+    from .models import Tutoria
+    ids = set(Asignacion.objects.filter(grupo_id=alumno.grupo_id).values_list("maestro_id", flat=True))
+    ids |= set(Tutoria.objects.filter(alumno=alumno, ciclo_id=alumno.grupo.ciclo_id).values_list("tutor_id", flat=True))
     return Maestro.objects.filter(pk__in=ids).select_related("usuario").prefetch_related("horarios")
 
 

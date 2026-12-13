@@ -1,12 +1,14 @@
 from django.urls import path
 
 from . import api, views, views_alumno as va, views_enterado as ve, views_gestion as vg, views_maestro as vm
+from . import views_recursos as vr
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
     # ---------------------------------------------------------------- alumno
     path("alumno/", va.inicio, name="alumno_inicio"),
     path("alumno/calificaciones/", va.calificaciones, name="alumno_calificaciones"),
+    path("alumno/horario/", va.horario, name="alumno_horario"),
     path("alumno/historial/", va.historial, name="alumno_historial"),
     path("alumno/tramites/", va.tramites, name="alumno_tramites"),
     path("alumno/citas/", va.citas, name="alumno_citas"),
@@ -24,6 +26,8 @@ urlpatterns = [
     path("maestro/aclaraciones/", vm.aclaraciones, name="maestro_aclaraciones"),
     path("maestro/aclaraciones/citar/", vm.citar, name="maestro_citar"),
     path("maestro/horario/", vm.horario, name="maestro_horario"),
+    path("maestro/prorrogas/", vm.prorrogas, name="maestro_prorrogas"),
+    path("maestro/tutorias/", vm.tutorias, name="maestro_tutorias"),
     path("maestro/revision/<int:sol_id>/", ve.revision_responder, name="revision_responder"),
     # ---------------------------------------------------------------- personal administrativo
     path("panel/", vg.panel, name="panel"),
@@ -32,6 +36,7 @@ urlpatterns = [
     path("panel/alumnos/<int:alumno_id>/", vg.ficha_alumno, name="gestion_ficha_alumno"),
     path("panel/importar-alumnos/", views.importar_alumnos, name="importar_alumnos"),
     path("panel/importar-alumnos/contrasenas/", views.descargar_credenciales, name="descargar_credenciales"),
+    path("panel/prorrogas/", vg.prorrogas, name="gestion_prorrogas"),
     path("panel/tramites/", vg.tramites, name="gestion_tramites"),
     path("panel/tramites/<int:tramite_id>/documento/", vg.documento_tramite, name="gestion_documento_tramite"),
     path("panel/periodos/", vg.periodos, name="gestion_periodos"),
@@ -42,6 +47,13 @@ urlpatterns = [
     path("panel/evaluacion-docente/", vg.evaluaciones, name="gestion_evaluaciones"),
     path("panel/evaluacion-docente/<int:evaluacion_id>/", vg.resultados_evaluacion, name="gestion_resultados_evaluacion"),
     path("panel/evaluacion-docente/<int:evaluacion_id>/exportar/", vg.exportar_evaluacion, name="gestion_exportar_evaluacion"),
+    path("panel/horario-clases/", vr.horario_clases, name="gestion_horario_clases"),
+    path("panel/aulas/", vr.aulas, name="gestion_aulas"),
+    path("panel/inventario/", vr.inventario, name="gestion_inventario"),
+    path("panel/inventario/nuevo/", vr.bien, name="gestion_bien_nuevo"),
+    path("panel/inventario/<int:bien_id>/", vr.bien, name="gestion_bien"),
+    path("panel/aulas/<int:aula_id>/resguardo/", vr.resguardo_aula, name="gestion_resguardo"),
+    path("panel/tutorias/", vr.tutorias, name="gestion_tutorias"),
     path("panel/avisos/", vg.avisos, name="gestion_avisos"),
     path("panel/bitacora/", vg.bitacora, name="gestion_bitacora"),
     path("panel/restablecer/", views.restablecer_contrasena, name="restablecer"),

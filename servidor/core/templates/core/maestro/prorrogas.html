@@ -1,0 +1,38 @@
+{% extends "core/base.html" %}
+{% block titulo %}Prórrogas · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/maestro/_subnav.html" %}
+<h1>Prórrogas</h1>
+<p class="text-body-secondary">Si se cerró la captura o necesitas corregir una calificación ya publicada, pide una prórroga. Control escolar la aprueba hasta una fecha; mientras esté vigente podrás capturar y corregir en pantalla, por Excel o con el programa.</p>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form method="post" class="card shadow-sm" novalidate>{% csrf_token %}<div class="card-body">
+      <h2 class="h5 mt-0">Solicitar</h2>
+      <label class="form-label small" for="asignacion">Materia y grupo</label>
+      <select class="form-select mb-2" id="asignacion" name="asignacion" required>{% for a in asignaciones %}<option value="{{ a.id }}">{{ a.materia }} · {{ a.grupo }}</option>{% endfor %}</select>
+      <label class="form-label small" for="periodo">Periodo</label>
+      <select class="form-select mb-2" id="periodo" name="periodo">{% for p in periodos %}<option value="{{ p.id }}">{{ p.nombre }}{% if not p.captura_abierta %} (captura cerrada){% endif %}{% if p.publicado %} · publicado{% endif %}</option>{% endfor %}</select>
+      <label class="form-label small" for="motivo">Motivo</label>
+      <textarea class="form-control" id="motivo" name="motivo" rows="3" minlength="15" required placeholder="Ej. Error de captura en 2 alumnos; corrección de examen extraordinario"></textarea>
+    </div><div class="card-footer text-end"><button class="btn btn-primary"><i class="bi bi-send me-1"></i>Enviar a control escolar</button></div></form>
+  </div>
+  <div class="col-lg-7">
+    <h2 class="h5 mt-0">Mis solicitudes</h2>
+    {% for p in prorrogas %}
+      <div class="tarea {% if p.vigente %}ok{% elif p.estado == 'SOLICITADA' %}info{% endif %}">
+        <div class="icono"><i class="bi {% if p.vigente %}bi-calendar-check{% elif p.estado == 'SOLICITADA' %}bi-hourglass-split{% else %}bi-calendar-x{% endif %}"></i></div>
+        <div class="cuerpo"><div class="titulo">{{ p.asignacion.materia }} · {{ p.asignacion.grupo }} · {{ p.periodo.nombre }}</div>
+          <div class="small text-body-secondary">«{{ p.motivo|truncatechars:110 }}»{% if p.respuesta %} · Respuesta: {{ p.respuesta }}{% endif %}</div></div>
+        <div class="d-flex flex-column align-items-end gap-1">
+          {% if p.vigente %}<span class="etiqueta ok">Vigente hasta {{ p.vence|date:"d/m H:i" }}</span>
+            <a class="btn btn-sm btn-primary" href="{% url 'captura' p.asignacion_id p.periodo_id %}">Capturar</a>
+          {% elif p.estado == 'APROBADA' %}<span class="etiqueta cerrada">Venció {{ p.vence|date:"d/m" }}</span>
+          {% elif p.estado == 'SOLICITADA' %}<span class="etiqueta pendiente">Esperando respuesta</span>
+            <form method="post">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0" name="cancelar" value="{{ p.id }}">Cancelar</button></form>
+          {% else %}<span class="etiqueta cerrada">{{ p.get_estado_display }}</span>{% endif %}
+        </div>
+      </div>
+    {% empty %}<p class="text-body-secondary">No has pedido prórrogas.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -46,6 +46,7 @@
             <ul class="dropdown-menu shadow">
               {% if P.gestionar_alumnos %}<li><h6 class="dropdown-header">Control escolar</h6></li>
                 <li><a class="dropdown-item" href="{% url 'gestion_alumnos' %}"><i class="bi bi-people me-2"></i>Alumnos</a></li>{% endif %}
+              {% if P.resolver_prorrogas %}<li><a class="dropdown-item" href="{% url 'gestion_prorrogas' %}"><i class="bi bi-calendar-plus me-2"></i>Prórrogas</a></li>{% endif %}
               {% if P.atender_tramites %}<li><a class="dropdown-item" href="{% url 'gestion_tramites' %}"><i class="bi bi-file-earmark-text me-2"></i>Trámites</a></li>{% endif %}
               {% if P.gestionar_periodos %}<li><a class="dropdown-item" href="{% url 'gestion_periodos' %}"><i class="bi bi-calendar-range me-2"></i>Periodos y publicación</a></li>{% endif %}
               {% if P.gestionar_calendario %}<li><a class="dropdown-item" href="{% url 'gestion_inhabiles' %}"><i class="bi bi-calendar-x me-2"></i>Días inhábiles</a></li>{% endif %}
@@ -53,8 +54,13 @@
               {% if P.gestionar_maestros %}<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">Coordinación académica</h6></li>
                 <li><a class="dropdown-item" href="{% url 'nuevo_maestro' %}"><i class="bi bi-person-badge me-2"></i>Docentes</a></li>{% endif %}
               {% if P.gestionar_asignaciones %}<li><a class="dropdown-item" href="{% url 'gestion_asignaciones' %}"><i class="bi bi-diagram-3 me-2"></i>Asignación de materias</a></li>{% endif %}
+              {% if P.ver_horarios %}<li><a class="dropdown-item" href="{% url 'gestion_horario_clases' %}"><i class="bi bi-calendar-week me-2"></i>Horario de clases</a></li>{% endif %}
+              {% if P.gestionar_tutorias %}<li><a class="dropdown-item" href="{% url 'gestion_tutorias' %}"><i class="bi bi-person-hearts me-2"></i>Tutorías</a></li>{% endif %}
               {% if P.resolver_escaladas or P.supervisar_citas %}<li><a class="dropdown-item" href="{% url 'gestion_revisiones' %}"><i class="bi bi-chat-square-text me-2"></i>Revisiones y citas</a></li>{% endif %}
               {% if P.ver_evaluacion %}<li><a class="dropdown-item" href="{% url 'gestion_evaluaciones' %}"><i class="bi bi-clipboard2-pulse me-2"></i>Evaluación docente</a></li>{% endif %}
+              {% if P.gestionar_aulas or P.ver_inventario %}<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">Recursos materiales</h6></li>{% endif %}
+              {% if P.gestionar_aulas %}<li><a class="dropdown-item" href="{% url 'gestion_aulas' %}"><i class="bi bi-door-open me-2"></i>Aulas y espacios</a></li>{% endif %}
+              {% if P.ver_inventario %}<li><a class="dropdown-item" href="{% url 'gestion_inventario' %}"><i class="bi bi-box-seam me-2"></i>Mobiliario e inventario</a></li>{% endif %}
               <li><hr class="dropdown-divider"></li>
               {% if P.publicar_avisos %}<li><a class="dropdown-item" href="{% url 'gestion_avisos' %}"><i class="bi bi-megaphone me-2"></i>Avisos</a></li>{% endif %}
               {% if P.ver_bitacora %}<li><a class="dropdown-item" href="{% url 'gestion_bitacora' %}"><i class="bi bi-shield-check me-2"></i>Bitácora</a></li>{% endif %}
@@ -66,14 +72,21 @@
         {% elif user.maestro %}
           <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'maestro_inicio' or '/captura/' in request.path or '/excel' in request.path %}active{% endif %}" href="{% url 'maestro_inicio' %}"><i class="bi bi-journal-check me-1"></i>Mis materias</a></li>
           <li class="nav-item"><a class="nav-link {% if '/aclaraciones' in request.path or '/revision/' in request.path %}active{% endif %}" href="{% url 'maestro_aclaraciones' %}"><i class="bi bi-chat-square-text me-1"></i>Aclaraciones{% if PEND_DOCENTE %} <span class="badge rounded-pill text-bg-warning">{{ PEND_DOCENTE }}</span>{% endif %}</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/tutorias' in request.path %}active{% endif %}" href="{% url 'maestro_tutorias' %}"><i class="bi bi-person-hearts me-1"></i>Tutorías</a></li>
           <li class="nav-item"><a class="nav-link {% if '/horario' in request.path %}active{% endif %}" href="{% url 'maestro_horario' %}"><i class="bi bi-clock me-1"></i>Mi horario</a></li>
         {% elif user.alumno %}
           <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'alumno_inicio' %}active{% endif %}" href="{% url 'alumno_inicio' %}"><i class="bi bi-house me-1"></i>Inicio{% if PEND_ALUMNO %} <span class="badge rounded-pill text-bg-warning">{{ PEND_ALUMNO }}</span>{% endif %}</a></li>
           <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'alumno_calificaciones' or '/calificacion/' in request.path %}active{% endif %}" href="{% url 'alumno_calificaciones' %}"><i class="bi bi-mortarboard me-1"></i>Calificaciones</a></li>
-          <li class="nav-item"><a class="nav-link {% if '/historial' in request.path %}active{% endif %}" href="{% url 'alumno_historial' %}"><i class="bi bi-clock-history me-1"></i>Historial</a></li>
-          <li class="nav-item"><a class="nav-link {% if '/tramites' in request.path %}active{% endif %}" href="{% url 'alumno_tramites' %}"><i class="bi bi-file-earmark-text me-1"></i>Trámites</a></li>
+          <li class="nav-item"><a class="nav-link {% if '/alumno/horario' in request.path %}active{% endif %}" href="{% url 'alumno_horario' %}"><i class="bi bi-calendar-week me-1"></i>Horario</a></li>
           <li class="nav-item"><a class="nav-link {% if '/citas' in request.path %}active{% endif %}" href="{% url 'alumno_citas' %}"><i class="bi bi-calendar-event me-1"></i>Citas</a></li>
-          {% if EVAL_ABIERTA %}<li class="nav-item"><a class="nav-link {% if '/evaluacion' in request.path %}active{% endif %}" href="{% url 'alumno_evaluacion' %}"><i class="bi bi-clipboard2-check me-1"></i>Evaluación{% if EVAL_FALTAN %} <span class="badge rounded-pill text-bg-warning">{{ EVAL_FALTAN }}</span>{% endif %}</a></li>{% endif %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle {% if '/historial' in request.path or '/tramites' in request.path or '/evaluacion' in request.path %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots me-1"></i>Más{% if EVAL_FALTAN %} <span class="badge rounded-pill text-bg-warning">{{ EVAL_FALTAN }}</span>{% endif %}</a>
+            <ul class="dropdown-menu shadow">
+              <li><a class="dropdown-item" href="{% url 'alumno_historial' %}"><i class="bi bi-clock-history me-2"></i>Historial académico</a></li>
+              <li><a class="dropdown-item" href="{% url 'alumno_tramites' %}"><i class="bi bi-file-earmark-text me-2"></i>Trámites</a></li>
+              {% if EVAL_ABIERTA %}<li><a class="dropdown-item" href="{% url 'alumno_evaluacion' %}"><i class="bi bi-clipboard2-check me-2"></i>Evaluación docente{% if EVAL_FALTAN %} <span class="badge rounded-pill text-bg-warning">{{ EVAL_FALTAN }}</span>{% endif %}</a></li>{% endif %}
+            </ul>
+          </li>
         {% endif %}
         <li class="nav-item dropdown">
           <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">

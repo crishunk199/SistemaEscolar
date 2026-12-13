@@ -1,0 +1,32 @@
+{% extends "core/base.html" %}
+{% block titulo %}Mobiliario e inventario · {{ NOMBRE_ESCUELA }}{% endblock %}
+{% block contenido %}
+{% include "core/gestion/_migas.html" with actual="Mobiliario e inventario" %}
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <h1 class="m-0 me-auto">Mobiliario e inventario</h1>
+  <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&exportar=1"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Exportar</a>
+  {% if puede_editar %}<a class="btn btn-primary" href="{% url 'gestion_bien_nuevo' %}"><i class="bi bi-plus-lg me-1"></i>Dar de alta</a>{% endif %}
+</div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for n, c in resumen %}<span class="etiqueta">{{ n }}: {{ c }}</span>{% endfor %}
+  {% if por_reparar %}<a class="etiqueta revision text-decoration-none" href="?estado=MALO"><i class="bi bi-tools me-1"></i>{{ por_reparar }} por reparar</a>{% endif %}
+</div>
+<form method="get" class="d-flex flex-wrap gap-2 mb-3">
+  <div class="input-group" style="max-width:320px"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Número, nombre, serie, resguardo" aria-label="Buscar"></div>
+  <select class="form-select w-auto" name="categoria" aria-label="Categoría"><option value="">Todas las categorías</option>{% for k, n in categorias %}<option value="{{ k }}" {% if f.categoria == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <select class="form-select w-auto" name="aula" aria-label="Ubicación"><option value="">Todas las ubicaciones</option><option value="0" {% if f.aula == "0" %}selected{% endif %}>Sin ubicación</option>{% for a in aulas %}<option value="{{ a.id }}" {% if f.aula == a.id|stringformat:"s" %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  <select class="form-select w-auto" name="estado" aria-label="Estado"><option value="">Todos los estados</option>{% for k, n in estados %}<option value="{{ k }}" {% if f.estado == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <button class="btn btn-primary">Filtrar</button>
+</form>
+<p class="small text-body-secondary">{{ total }} bien{{ total|pluralize:"es" }}{% if total > 300 %} (se muestran 300){% endif %}</p>
+<div class="tabla-scroll"><table>
+  <thead><tr><th>No. inventario</th><th>Bien</th><th>Ubicación</th><th>Resguardo</th><th>Estado</th></tr></thead>
+  <tbody>{% for b in bienes %}<tr>
+    <td class="text-nowrap">{% if puede_editar %}<a href="{% url 'gestion_bien' b.id %}">{{ b.numero_inventario }}</a>{% else %}{{ b.numero_inventario }}{% endif %}</td>
+    <td><span class="fw-semibold">{{ b.nombre }}</span><div class="small text-body-secondary">{{ b.get_categoria_display }}{% if b.marca %} · {{ b.marca }} {{ b.modelo }}{% endif %}</div></td>
+    <td>{{ b.aula|default:"—" }}</td><td class="small">{{ b.responsable|default:"—" }}</td>
+    <td><span class="etiqueta {% if b.estado == 'BUENO' %}ok{% elif b.estado == 'REGULAR' %}pendiente{% elif b.estado == 'MALO' %}revision{% else %}cerrada{% endif %}">{{ b.get_estado_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="5" class="text-center text-body-secondary py-4">Sin bienes{% if q or f.categoria or f.aula or f.estado %} con esos filtros{% endif %}.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

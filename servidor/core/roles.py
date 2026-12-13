@@ -9,8 +9,9 @@ varios roles (por ejemplo, una docente que además es coordinadora).
     Dirección                            -> consulta todo, indicadores, bitácora y avisos
     Control escolar (servicios escolares)-> alumnos, publicación, enterados presenciales, actas,
                                             rectificaciones, trámites, calendario y contraseñas
-    Coordinación académica               -> docentes, asignación de materias, revisiones escaladas
-                                            y citas de aclaración
+    Coordinación académica               -> docentes, asignación de materias, horario de clases,
+                                            tutorías, revisiones escaladas y evaluación docente
+    Recursos materiales                  -> aulas y espacios, mobiliario y equipo
 """
 from functools import wraps
 
@@ -20,22 +21,26 @@ from django.core.exceptions import PermissionDenied
 DIRECCION = "direccion"
 CONTROL_ESCOLAR = "control_escolar"
 COORDINACION = "coordinacion"
+RECURSOS = "recursos_materiales"
 
 ROLES = [
     (DIRECCION, "Dirección"),
     (CONTROL_ESCOLAR, "Control escolar"),
     (COORDINACION, "Coordinación académica"),
+    (RECURSOS, "Recursos materiales"),
 ]
 DESCRIPCION = {
     DIRECCION: "Consulta indicadores, seguimiento, bitácora y resultados de la evaluación docente; publica avisos.",
-    CONTROL_ESCOLAR: "Alumnos, publicación de calificaciones, actas, trámites, calendario y contraseñas.",
-    COORDINACION: "Docentes, asignación de materias, revisiones escaladas, citas y evaluación docente.",
+    CONTROL_ESCOLAR: "Alumnos, prórrogas, publicación de calificaciones, actas, trámites, calendario y contraseñas.",
+    COORDINACION: "Docentes, materias, horario de clases, tutorías, revisiones escaladas y evaluación docente.",
+    RECURSOS: "Aulas y espacios, mobiliario y equipo (inventario, resguardos, bajas).",
 }
 
 # capacidad -> roles que la tienen (el administrador general las tiene todas)
 CAPACIDADES = {
-    "ver_panel": {DIRECCION, CONTROL_ESCOLAR, COORDINACION},
+    "ver_panel": {DIRECCION, CONTROL_ESCOLAR, COORDINACION, RECURSOS},
     "ver_reportes": {DIRECCION, CONTROL_ESCOLAR, COORDINACION},
+    "ver_horarios": {DIRECCION, CONTROL_ESCOLAR, COORDINACION, RECURSOS},
     "ver_seguimiento": {DIRECCION, CONTROL_ESCOLAR, COORDINACION},
     "imprimir_boletas": {DIRECCION, CONTROL_ESCOLAR},
     "publicar_avisos": {DIRECCION, CONTROL_ESCOLAR, COORDINACION},
@@ -50,12 +55,19 @@ CAPACIDADES = {
     "atender_tramites": {CONTROL_ESCOLAR},
     "gestionar_calendario": {CONTROL_ESCOLAR},
     "restablecer_contrasenas": {CONTROL_ESCOLAR},
+    "resolver_prorrogas": {CONTROL_ESCOLAR},
     # coordinación
     "gestionar_maestros": {COORDINACION},
     "gestionar_asignaciones": {COORDINACION},
     "resolver_escaladas": {COORDINACION},
     "supervisar_citas": {COORDINACION},
     "gestionar_evaluacion": {COORDINACION},
+    "gestionar_horarios": {COORDINACION, CONTROL_ESCOLAR},
+    "gestionar_tutorias": {COORDINACION},
+    # recursos materiales
+    "gestionar_aulas": {RECURSOS, COORDINACION},
+    "gestionar_inventario": {RECURSOS},
+    "ver_inventario": {RECURSOS, DIRECCION},
     # resultados de la evaluación docente: nunca los ve el docente evaluado
     "ver_evaluacion": {DIRECCION, COORDINACION},
     # solo el administrador general

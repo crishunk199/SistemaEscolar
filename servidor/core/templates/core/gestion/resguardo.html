@@ -1,0 +1,21 @@
+{% extends "core/base.html" %}
+{% block titulo %}Resguardo · {{ aula }}{% endblock %}
+{% block contenido %}
+<div class="no-imprimir d-flex gap-2 mb-3"><button type="button" class="btn btn-primary" id="btn-imprimir"><i class="bi bi-printer me-1"></i>Imprimir (carta)</button>
+  <a class="btn btn-outline-secondary" href="{% url 'gestion_aulas' %}">Volver</a></div>
+<div class="hoja-carta">
+  <div class="d-flex align-items-center gap-3 mb-3" style="border-bottom:2px solid #222;padding-bottom:.6rem">
+    <div style="width:70px">{% include "core/_logo_upn.html" %}</div>
+    <div><div class="fw-bold" style="font-size:13pt">{{ NOMBRE_ESCUELA }}</div><div style="font-size:9.5pt">Recursos materiales</div></div>
+    <div class="ms-auto text-end" style="font-size:9pt">{{ hoy|date:"j \d\e F \d\e Y" }}</div></div>
+  <h1 class="text-center" style="font-size:14pt">RESGUARDO DE MOBILIARIO Y EQUIPO</h1>
+  <p><strong>Espacio:</strong> {{ aula }} · {{ aula.get_tipo_display }}{% if aula.capacidad %} · capacidad {{ aula.capacidad }}{% endif %}</p>
+  <table><thead><tr><th>#</th><th>No. inventario</th><th>Descripción</th><th>Marca / modelo / serie</th><th>Estado</th></tr></thead>
+    <tbody>{% for b in bienes %}<tr><td>{{ forloop.counter }}</td><td>{{ b.numero_inventario }}</td><td>{{ b.nombre }}</td><td>{{ b.marca }} {{ b.modelo }} {{ b.serie }}</td><td>{{ b.get_estado_display }}</td></tr>
+    {% empty %}<tr><td colspan="5" style="text-align:center">Sin bienes registrados en este espacio.</td></tr>{% endfor %}</tbody></table>
+  <p class="mt-3" style="font-size:10pt">Total: {{ bienes|length }} bienes. Quien firma recibe los bienes listados en el estado indicado y se compromete a su cuidado.</p>
+  <div class="d-flex justify-content-around" style="margin-top:2cm"><div class="firma m-0" style="width:40%"><div class="linea" style="width:100%"></div>Recibe (resguardante)</div>
+    <div class="firma m-0" style="width:40%"><div class="linea" style="width:100%"></div>{{ firma }}<br><span style="font-size:9pt">Recursos materiales</span></div></div>
+</div>
+{% endblock %}
+{% block scripts %}<script nonce="{{ CSP_NONCE }}">document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>{% endblock %}

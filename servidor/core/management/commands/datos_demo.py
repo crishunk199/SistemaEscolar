@@ -10,8 +10,8 @@ from datetime import time, timedelta
 from django.utils import timezone
 
 from core.models import (
-    Alumno, Asignacion, Calificacion, Cita, CicloEscolar, Grupo, HorarioAtencion, Maestro, Materia, Periodo,
-    RolPersonal, Tramite,
+    Alumno, Asignacion, Aula, Bien, Calificacion, Cita, CicloEscolar, Grupo, HorarioAtencion, Maestro, Materia,
+    MovimientoBien, Periodo, Prorroga, RolPersonal, SesionTutoria, Tramite, Tutoria,
 )
 
 User = get_user_model()
@@ -47,7 +47,8 @@ class Command(BaseCommand):
         # personal administrativo, un rol cada quien (la contraseña de ejemplo es personal123)
         for u, nom, ap, rol in [("direccion", "Martha", "Bautista Hernández", "direccion"),
                                 ("control", "Julio", "Cruz Santiago", "control_escolar"),
-                                ("coordinacion", "Elena", "Ramírez Reyes", "coordinacion")]:
+                                ("coordinacion", "Elena", "Ramírez Reyes", "coordinacion"),
+                                ("recursos", "Andrés", "Hernández Lara", "recursos_materiales")]:
             user = User.objects.filter(username=u).first() or User.objects.create_user(
                 u, password="personal123", first_name=nom, last_name=ap, email=f"{u}@escuela.demo")
             RolPersonal.objects.get_or_create(usuario=user, rol=rol)
@@ -131,6 +132,8 @@ class Command(BaseCommand):
                 nombre="Evaluación docente · fin de semestre", ciclo=ciclo, abre=ahora - timedelta(hours=1),
                 cierra=ahora + timedelta(days=14), preguntas=ev.CUESTIONARIO, minimo_respuestas=5)
 
+        self._recursos_y_horario(ciclo, maestros)
+
         al = Alumno.objects.filter(matricula="26002").first()
         if al and not al.tramites.exists():
             Tramite.objects.create(alumno=al, tipo="CONSTANCIA_ESTUDIOS", detalle="Para la beca Benito Juárez")
@@ -148,3 +151,65 @@ class Command(BaseCommand):
             "  Dirección: direccion · Control escolar: control · Coordinación: coordinacion  (personal123)\n"
             "  Maestros:  mtra.lopez / maestro123   ·   mtro.reyes / maestro123\n"
             "  Alumnos:   26001 … 26020 / alumno123"))
+
+    def _recursos_y_horario(self, ciclo, maestros):
+        """Aulas, horario de clases sin empalmes, inventario, tutorías y una prórroga de ejemplo."""
+        from core import horarios
+        if Aula.objects.exists():
+            return
+        aulas = {n: Aula.objects.create(nombre=n, edificio=e, tipo=t, capacidad=c) for n, e, t, c in [
+            ("Aula 1", "Edificio A", "AULA", 35), ("Aula 2", "Edificio A", "AULA", 35), ("Aula 3", "Edificio A", "AULA", 30),
+            ("Centro de cómputo", "Edificio B", "COMPUTO", 25), ("Biblioteca", "Edificio B", "BIBLIOTECA", 40),
+            ("Cubículo 3", "Edificio B", "OFICINA", 4), ("Dirección", "Edificio C", "OFICINA", 6)]}
+        grupos = list(Grupo.objects.filter(ciclo=ciclo).order_by("grado", "letra"))
+        franjas = [(time(8, 0), time(9, 0)), (time(9, 0), time(10, 0)), (time(10, 30), time(11, 30)), (time(11, 30), time(12, 30))]
+        for gi, g in enumerate(grupos):
+            asigs = list(Asignacion.objects.filter(grupo=g).order_by("materia__nombre"))
+            salon = aulas["Aula 1"] if gi == 0 else aulas["Aula 2"] if gi == 1 else aulas["Aula 3"]
+            turno = 0
+            for dia in range(5):
+                for ini, fin in franjas:
+                    # rota las materias; si el docente ya está ocupado a esa hora prueba con la siguiente
+                    for intento in range(len(asigs)):
+                        asig = asigs[(turno + intento) % len(asigs)]
+                        aula = aulas["Centro de cómputo"] if asig.materia.nombre == "Inglés" and gi == 0 else salon
+                        try:
+                            horarios.agregar(asig, aula, dia, ini, fin)
+                            break
+                        except horarios.ErrorHorario:
+                            continue
+                    turno += 1
+        # inventario
+        n = 1
+        for aula_n in ("Aula 1", "Aula 2", "Aula 3"):
+            for nombre, cat, cuantos, marca in [("Silla con paleta", "MOBILIARIO", 6, "Virco"), ("Escritorio de docente", "MOBILIARIO", 1, ""),
+                                                ("Pizarrón blanco", "MOBILIARIO", 1, ""), ("Proyector", "AUDIOVISUAL", 1, "Epson")]:
+                for _ in range(cuantos):
+                    b = Bien.objects.create(numero_inventario=f"INV-{n:05d}", nombre=nombre, categoria=cat, marca=marca,
+                                            aula=aulas[aula_n], responsable="Docente titular del aula",
+                                            estado=random.choice(["BUENO", "BUENO", "BUENO", "REGULAR"]),
+                                            fecha_adquisicion=timezone.localdate() - timedelta(days=random.randint(200, 2000)))
+                    MovimientoBien.objects.create(bien=b, tipo="ALTA", detalle=f"Alta en {aulas[aula_n]}")
+                    n += 1
+        for i in range(8):
+            b = Bien.objects.create(numero_inventario=f"INV-{n:05d}", nombre="Computadora de escritorio", categoria="COMPUTO",
+                                    marca="Lenovo", modelo="ThinkCentre M70", serie=f"PC{random.randint(100000, 999999)}",
+                                    aula=aulas["Centro de cómputo"], responsable="Encargado del centro de cómputo",
+                                    estado="MALO" if i == 3 else "BUENO", costo=Decimal("14500"))
+            MovimientoBien.objects.create(bien=b, tipo="ALTA", detalle="Alta en Centro de cómputo")
+            n += 1
+        # tutorías: cada docente es tutor de un grupo
+        for g, m in zip(grupos, maestros):
+            for al in Alumno.objects.filter(grupo=g):
+                Tutoria.objects.get_or_create(alumno=al, ciclo=ciclo, defaults={"tutor": m})
+        if grupos:
+            s = SesionTutoria.objects.create(tutor=maestros[0], ciclo=ciclo, fecha=timezone.localdate() - timedelta(days=7),
+                                             modalidad="GRUPAL", tema="Presentación del programa de tutorías",
+                                             acuerdos="Cada quien agenda una sesión individual este mes.")
+            s.alumnos.set(Alumno.objects.filter(grupo=grupos[0]))
+        # una prórroga pendiente para que control escolar la vea
+        asig = Asignacion.objects.filter(maestro=maestros[1], grupo__ciclo=ciclo).first()
+        p1 = Periodo.objects.filter(ciclo=ciclo, orden=1).first()
+        if asig and p1:
+            Prorroga.objects.create(maestro=maestros[1], asignacion=asig, periodo=p1,
+                                    motivo="Dos alumnos entregaron el proyecto final después del cierre con justificante médico.")

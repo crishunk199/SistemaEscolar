@@ -572,3 +572,160 @@ class ResultadoEvaluacion(models.Model):
         verbose_name = "resultado de evaluación"
         verbose_name_plural = "resultados de evaluación"
         unique_together = [("evaluacion", "asignacion")]
+
+
+# ====================================================================== prórrogas para capturar o corregir
+
+class Prorroga(models.Model):
+    """El docente la pide para una materia-periodo; control escolar la aprueba hasta una fecha. Mientras está
+    vigente puede capturar aunque la captura esté cerrada y corregir calificaciones ya publicadas
+    (nueva versión, aviso al alumno y nuevo plazo de enterado). Nunca toca actas cerradas."""
+    SOLICITADA, APROBADA, RECHAZADA, CANCELADA = "SOLICITADA", "APROBADA", "RECHAZADA", "CANCELADA"
+    ESTADOS = [(SOLICITADA, "Solicitada"), (APROBADA, "Aprobada"), (RECHAZADA, "Rechazada"), (CANCELADA, "Cancelada")]
+    maestro = models.ForeignKey(Maestro, on_delete=models.CASCADE, related_name="prorrogas")
+    asignacion = models.ForeignKey(Asignacion, on_delete=models.CASCADE, related_name="prorrogas")
+    periodo = models.ForeignKey(Periodo, on_delete=models.CASCADE, related_name="prorrogas")
+    motivo = models.TextField()
+    estado = models.CharField(max_length=12, choices=ESTADOS, default=SOLICITADA, db_index=True)
+    vence = models.DateTimeField("vigente hasta", null=True, blank=True)
+    respuesta = models.TextField(blank=True)
+    resuelta_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+")
+    resuelta_en = models.DateTimeField(null=True, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "prórroga"
+        verbose_name_plural = "prórrogas"
+        ordering = ["-creada"]
+
+    def __str__(self):
+        return f"Prórroga {self.asignacion} · {self.periodo.nombre} ({self.get_estado_display()})"
+
+    @property
+    def vigente(self):
+        from django.utils import timezone
+        return self.estado == self.APROBADA and self.vence is not None and self.vence > timezone.now()
+
+
+# ====================================================================== aulas y horario de clases
+
+class Aula(models.Model):
+    TIPOS = [("AULA", "Aula"), ("LABORATORIO", "Laboratorio"), ("COMPUTO", "Centro de cómputo"),
+             ("AUDITORIO", "Auditorio / sala"), ("BIBLIOTECA", "Biblioteca"), ("OFICINA", "Oficina / cubículo"),
+             ("BODEGA", "Bodega"), ("OTRO", "Otro espacio")]
+    nombre = models.CharField(max_length=60, unique=True, help_text="Ej. Aula 3, Centro de cómputo")
+    edificio = models.CharField(max_length=60, blank=True)
+    tipo = models.CharField(max_length=12, choices=TIPOS, default="AULA")
+    capacidad = models.PositiveSmallIntegerField(null=True, blank=True)
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "aula o espacio"
+        verbose_name_plural = "aulas y espacios"
+        ordering = ["edificio", "nombre"]
+
+    def __str__(self):
+        return f"{self.nombre}" + (f" ({self.edificio})" if self.edificio else "")
+
+
+class ClaseHorario(models.Model):
+    """Una sesión semanal de una materia de un grupo: día, hora y aula."""
+    DIAS = [(0, "Lunes"), (1, "Martes"), (2, "Miércoles"), (3, "Jueves"), (4, "Viernes"), (5, "Sábado")]
+    asignacion = models.ForeignKey(Asignacion, on_delete=models.CASCADE, related_name="clases_horario")
+    aula = models.ForeignKey(Aula, on_delete=models.SET_NULL, null=True, blank=True, related_name="clases")
+    dia = models.PositiveSmallIntegerField(choices=DIAS)
+    inicio = models.TimeField()
+    fin = models.TimeField()
+
+    class Meta:
+        verbose_name = "clase del horario"
+        verbose_name_plural = "horario de clases"
+        ordering = ["dia", "inicio"]
+
+    def __str__(self):
+        return f"{self.get_dia_display()} {self.inicio:%H:%M}-{self.fin:%H:%M} · {self.asignacion}"
+
+
+# ====================================================================== mobiliario e inventario
+
+class Bien(models.Model):
+    CATEGORIAS = [("MOBILIARIO", "Mobiliario"), ("COMPUTO", "Equipo de cómputo"), ("AUDIOVISUAL", "Audiovisual"),
+                  ("LABORATORIO", "Laboratorio"), ("DEPORTIVO", "Deportivo"), ("OFICINA", "Equipo de oficina"),
+                  ("OTRO", "Otro")]
+    BUENO, REGULAR, MALO, BAJA = "BUENO", "REGULAR", "MALO", "BAJA"
+    ESTADOS = [(BUENO, "Bueno"), (REGULAR, "Regular"), (MALO, "Malo / requiere reparación"), (BAJA, "Dado de baja")]
+    numero_inventario = models.CharField("número de inventario", max_length=40, unique=True)
+    nombre = models.CharField(max_length=120, help_text="Ej. Silla con paleta, Proyector")
+    categoria = models.CharField(max_length=12, choices=CATEGORIAS, default="MOBILIARIO")
+    marca = models.CharField(max_length=60, blank=True)
+    modelo = models.CharField(max_length=60, blank=True)
+    serie = models.CharField("número de serie", max_length=80, blank=True)
+    aula = models.ForeignKey(Aula, on_delete=models.SET_NULL, null=True, blank=True, related_name="bienes",
+                             verbose_name="ubicación")
+    responsable = models.CharField("resguardo a cargo de", max_length=120, blank=True)
+    estado = models.CharField(max_length=8, choices=ESTADOS, default=BUENO, db_index=True)
+    fecha_adquisicion = models.DateField(null=True, blank=True)
+    costo = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    notas = models.TextField(blank=True)
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "bien (mobiliario o equipo)"
+        verbose_name_plural = "inventario"
+        ordering = ["numero_inventario"]
+
+    def __str__(self):
+        return f"{self.numero_inventario} · {self.nombre}"
+
+
+class MovimientoBien(models.Model):
+    """Historial del bien: alta, traslado, cambio de estado, baja. Solo se agregan renglones."""
+    bien = models.ForeignKey(Bien, on_delete=models.CASCADE, related_name="movimientos")
+    tipo = models.CharField(max_length=12)
+    detalle = models.CharField(max_length=250)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-fecha"]
+
+
+# ====================================================================== tutorías
+
+class Tutoria(models.Model):
+    """Qué docente es tutor de qué alumno en un ciclo."""
+    tutor = models.ForeignKey(Maestro, on_delete=models.CASCADE, related_name="tutorados")
+    alumno = models.ForeignKey(Alumno, on_delete=models.CASCADE, related_name="tutorias")
+    ciclo = models.ForeignKey(CicloEscolar, on_delete=models.CASCADE, related_name="tutorias")
+    asignada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "tutor asignado"
+        verbose_name_plural = "tutores asignados"
+        unique_together = [("alumno", "ciclo")]
+
+
+class SesionTutoria(models.Model):
+    INDIVIDUAL, GRUPAL = "INDIVIDUAL", "GRUPAL"
+    MODALIDADES = [(INDIVIDUAL, "Individual"), (GRUPAL, "Grupal")]
+    CANALIZACIONES = [("", "Sin canalización"), ("ASESORIA", "Asesoría académica"),
+                      ("PSICOPEDAGOGIA", "Atención psicopedagógica"), ("SALUD", "Servicios de salud"),
+                      ("BECAS", "Becas y apoyos"), ("SERVICIOS_ESCOLARES", "Servicios escolares"), ("OTRA", "Otra")]
+    tutor = models.ForeignKey(Maestro, on_delete=models.CASCADE, related_name="sesiones_tutoria")
+    ciclo = models.ForeignKey(CicloEscolar, on_delete=models.CASCADE, related_name="+")
+    fecha = models.DateField()
+    modalidad = models.CharField(max_length=10, choices=MODALIDADES, default=INDIVIDUAL)
+    alumnos = models.ManyToManyField(Alumno, related_name="sesiones_tutoria")
+    tema = models.CharField(max_length=160)
+    acuerdos = models.TextField("acuerdos y compromisos (los ve el alumno)", blank=True)
+    notas_privadas = models.TextField("notas privadas (solo el tutor)", blank=True)
+    canalizacion = models.CharField(max_length=20, choices=CANALIZACIONES, blank=True)
+    seguimiento = models.DateField("fecha de seguimiento", null=True, blank=True)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "sesión de tutoría"
+        verbose_name_plural = "sesiones de tutoría"
+        ordering = ["-fecha", "-creada"]

@@ -75,7 +75,7 @@ def captura(request, asignacion_id, periodo_id):
         es_fetch = request.headers.get("X-Requested-With") == "fetch"  # guardado sin recargar (app.js)
         try:
             n, errores = guardar_calificaciones(request.user, asignacion, periodo, renglones)
-            nombres = {r["alumno_id"]: r["nombre"] for r in lista_captura(asignacion, periodo)}
+            nombres = {r["alumno_id"]: r["nombre"] for r in lista_captura(asignacion, periodo, request.user)}
             for e in errores:
                 e["nombre"] = nombres.get(e["alumno_id"], str(e["alumno_id"]))
             if es_fetch:
@@ -89,11 +89,22 @@ def captura(request, asignacion_id, periodo_id):
             messages.error(request, str(e))
         return redirect("captura", asignacion_id=asignacion.id, periodo_id=periodo.id)
 
+    from .models import Prorroga
+    from .prorrogas import vigente
+    prorroga = vigente(request.user, asignacion, periodo)
+    filas = lista_captura(asignacion, periodo, request.user)
     return render(request, "core/captura.html", {
         "asignacion": asignacion,
         "periodo": periodo,
-        "filas": lista_captura(asignacion, periodo),
-        "bloqueado": not periodo.captura_abierta and not es_root(request.user),
+        "filas": filas,
+        "bloqueado": not periodo.captura_abierta and not es_root(request.user) and not prorroga,
+        "prorroga": prorroga,
+        "solicitud": Prorroga.objects.filter(asignacion=asignacion, periodo=periodo, estado=Prorroga.SOLICITADA,
+                                             maestro__usuario=request.user).first(),
+        "rechazada": Prorroga.objects.filter(asignacion=asignacion, periodo=periodo, estado=Prorroga.RECHAZADA,
+                                             maestro__usuario=request.user).first(),
+        "hay_publicadas": any(f["bloqueada"] for f in filas),
+        "es_docente": asignacion.maestro.usuario_id == request.user.id,
     })
 
 
