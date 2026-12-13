@@ -40,22 +40,32 @@ paso "Preparando base de datos"
 venv/bin/python manage.py migrate -v0
 if ! venv/bin/python manage.py shell -v0 -c "from core.models import Alumno; import sys; sys.exit(0 if Alumno.objects.exists() else 1)" 2>/dev/null; then
   echo "Base vacía: cargando datos de prueba"
-  venv/bin/python manage.py datos_demo --forzar >/dev/null   # las contraseñas se cambian enseguida
-  # Contraseñas al azar: el túnel es público y admin/admin123 sería la primera que probaría un atacante
-  venv/bin/python manage.py shell -v0 -c "
-import secrets
+  venv/bin/python manage.py datos_demo --forzar >/dev/null
+fi
+# El túnel es público: toda cuenta que siga con la contraseña de ejemplo (admin123, maestro123,
+# alumno123) recibe una al azar. Las cuentas con contraseña propia no se tocan.
+venv/bin/python manage.py shell -v0 -c "
+import os, secrets
 from django.contrib.auth.models import User
-c = {r: secrets.token_urlsafe(8) for r in ('admin', 'maestro', 'alumno')}
+archivo = '.credenciales_prueba'
+c = {}
+if os.path.exists(archivo):
+    c = dict(l.split('=', 1) for l in open(archivo).read().split() if '=' in l)
+for rol in ('admin', 'maestro', 'alumno'):
+    c.setdefault(rol, secrets.token_urlsafe(8))
+cambiadas = 0
 for u in User.objects.all():
     rol = 'admin' if u.is_superuser else ('maestro' if hasattr(u, 'maestro') else 'alumno')
-    u.set_password(c[rol]); u.save()
-open('.credenciales_prueba', 'w').write(chr(10).join(f'{k}={v}' for k, v in c.items()))
+    if u.check_password(rol + '123'):
+        u.set_password(c[rol]); u.save(); cambiadas += 1
+open(archivo, 'w').write(chr(10).join(f'{k}={v}' for k, v in c.items()))
+os.chmod(archivo, 0o600)
+if cambiadas:
+    print(f'Contraseñas de ejemplo reemplazadas por unas al azar en {cambiadas} cuentas')
 "
-  chmod 600 .credenciales_prueba
-fi
-CRED_ADMIN=$(grep '^admin=' .credenciales_prueba 2>/dev/null | cut -d= -f2-)
-CRED_MAESTRO=$(grep '^maestro=' .credenciales_prueba 2>/dev/null | cut -d= -f2-)
-CRED_ALUMNO=$(grep '^alumno=' .credenciales_prueba 2>/dev/null | cut -d= -f2-)
+CRED_ADMIN=$(grep '^admin=' .credenciales_prueba | cut -d= -f2- || true)
+CRED_MAESTRO=$(grep '^maestro=' .credenciales_prueba | cut -d= -f2- || true)
+CRED_ALUMNO=$(grep '^alumno=' .credenciales_prueba | cut -d= -f2- || true)
 
 # ---------- 3. cloudflared
 if ! command -v cloudflared >/dev/null; then
