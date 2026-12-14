@@ -4,7 +4,10 @@ Configuración del Sistema Escolar.
 Las opciones sensibles se leen de variables de entorno para no dejarlas en el código:
   ESCUELA_SECRET_KEY   clave secreta (obligatoria en producción)
   ESCUELA_DEBUG        "1" para modo desarrollo. Si no se define, está APAGADO (salvo con "manage.py runserver")
-  ESCUELA_PROXIES      IP de los proxys de confianza (cloudflared/Nginx), por defecto 127.0.0.1 y ::1
+  ESCUELA_PROXIES      IP o rangos (ej. 172.16.0.0/12) de los proxys de confianza (cloudflared/Nginx/Traefik),
+                       por defecto 127.0.0.1 y ::1
+  ESCUELA_DATOS        carpeta donde se guardan la base de datos, la caché, la clave secreta y los respaldos.
+                       Por defecto la carpeta servidor/. En Docker/Coolify: un volumen persistente, ej. /datos
   ESCUELA_HOSTS        dominios separados por coma, ej. "calificaciones.miescuela.mx,localhost"
   ESCUELA_NOMBRE       nombre de la escuela que aparece en el portal y las boletas
 """
@@ -13,12 +16,15 @@ import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Datos que deben sobrevivir a una actualización (en contenedores: un volumen persistente)
+DATOS_DIR = Path(os.environ.get("ESCUELA_DATOS") or BASE_DIR)
+DATOS_DIR.mkdir(parents=True, exist_ok=True)
 
 def _clave_secreta():
     """Usa ESCUELA_SECRET_KEY o, si no existe, crea una única por instalación en clave_secreta.txt."""
     if os.environ.get("ESCUELA_SECRET_KEY"):
         return os.environ["ESCUELA_SECRET_KEY"]
-    archivo = BASE_DIR / "clave_secreta.txt"
+    archivo = DATOS_DIR / "clave_secreta.txt"
     if not archivo.exists():
         import secrets
         archivo.write_text(secrets.token_urlsafe(50), encoding="utf-8")
@@ -100,7 +106,7 @@ WSGI_APPLICATION = "escuela.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": DATOS_DIR / "db.sqlite3",
         "OPTIONS": {
             # Varios maestros guardando a la vez: esperar turno en lugar de fallar con "database is locked"
             "timeout": 30,
@@ -114,7 +120,7 @@ DATABASES = {
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
-        "LOCATION": BASE_DIR / "cache",
+        "LOCATION": DATOS_DIR / "cache",
     }
 }
 
@@ -149,7 +155,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-# Solo de estas IP se aceptan los encabezados X-Forwarded-For / CF-Connecting-IP (cloudflared o Nginx locales)
+# Solo de estas IP o rangos se aceptan los encabezados X-Forwarded-For / CF-Connecting-IP
+# (cloudflared o Nginx locales; en Docker/Coolify, la red interna del proxy, ej. 172.16.0.0/12)
 PROXIES_CONFIABLES = [p.strip() for p in os.environ.get("ESCUELA_PROXIES", "127.0.0.1,::1").split(",") if p.strip()]
 
 # Cookies y encabezados
