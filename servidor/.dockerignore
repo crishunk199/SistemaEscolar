@@ -1,0 +1,12 @@
+# No meter datos, secretos ni basura en la imagen
+venv/
+**/__pycache__/
+*.pyc
+db.sqlite3*
+clave_secreta.txt
+cache/
+staticfiles/
+respaldos/
+.credenciales_prueba
+file:*
+*.bat

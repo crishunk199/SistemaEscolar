@@ -37,6 +37,22 @@ class EscritorCSV:
             self.writerow(f)
 
 
+def es_proxy_confiable(ip, confiables):
+    """True si la IP es un proxy de confianza. Acepta IP sueltas ("127.0.0.1") y rangos ("172.16.0.0/12")."""
+    import ipaddress
+    try:
+        direccion = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    for entrada in confiables:
+        try:
+            if direccion in ipaddress.ip_network(entrada, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def ip_real(request):
     """IP del cliente. Los encabezados de reenvío solo cuentan si la conexión viene de un proxy de confianza
     (cloudflared o Nginx en la misma máquina); si no, cualquiera podría inventarlos."""
@@ -44,7 +60,7 @@ def ip_real(request):
     if request is None:
         return None
     remota = request.META.get("REMOTE_ADDR", "")
-    if remota in getattr(settings, "PROXIES_CONFIABLES", []):
+    if es_proxy_confiable(remota, getattr(settings, "PROXIES_CONFIABLES", [])):
         reenviada = request.META.get("HTTP_CF_CONNECTING_IP") or request.META.get("HTTP_X_FORWARDED_FOR", "")
         reenviada = reenviada.split(",")[0].strip()
         if reenviada:

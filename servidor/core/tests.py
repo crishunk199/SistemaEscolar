@@ -423,6 +423,17 @@ class PruebasSeguridad(TestCase):
         via_proxy = RequestFactory().get("/", REMOTE_ADDR="127.0.0.1", HTTP_CF_CONNECTING_IP="198.51.100.7")
         self.assertEqual(ip_real(via_proxy), "198.51.100.7")
 
+    @override_settings(PROXIES_CONFIABLES=["127.0.0.1", "172.16.0.0/12"])
+    def test_ip_con_proxy_en_red_de_contenedores(self):
+        from django.test import RequestFactory
+        from .servicios import ip_real
+        traefik = RequestFactory().get("/", REMOTE_ADDR="172.18.0.5", HTTP_CF_CONNECTING_IP="198.51.100.7")
+        self.assertEqual(ip_real(traefik), "198.51.100.7")
+        fuera_del_rango = RequestFactory().get("/", REMOTE_ADDR="192.168.1.50", HTTP_CF_CONNECTING_IP="1.2.3.4")
+        self.assertEqual(ip_real(fuera_del_rango), "192.168.1.50")
+        basura = RequestFactory().get("/", REMOTE_ADDR="no-es-ip", HTTP_CF_CONNECTING_IP="1.2.3.4")
+        self.assertEqual(ip_real(basura), "no-es-ip")
+
     # --- 8. encabezados ---
     def test_encabezados_de_seguridad(self):
         r = self.client.get("/")

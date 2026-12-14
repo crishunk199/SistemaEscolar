@@ -15,7 +15,7 @@ class Command(BaseCommand):
     help = "Hace un respaldo de la base de datos y borra los más viejos"
 
     def add_arguments(self, parser):
-        parser.add_argument("--carpeta", default=str(Path(settings.BASE_DIR) / "respaldos"))
+        parser.add_argument("--carpeta", default=str(Path(getattr(settings, "DATOS_DIR", settings.BASE_DIR)) / "respaldos"))
         parser.add_argument("--conservar", type=int, default=30, help="Cuántos respaldos guardar")
 
     def handle(self, *args, **o):

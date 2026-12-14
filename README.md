@@ -85,6 +85,10 @@ Genera `escritorio/dist/CapturaCalificaciones.exe`. Copia ese único archivo a c
 6. Para tener dirección pública con HTTPS sin abrir puertos del router:
    `cloudflared tunnel` apuntando a `http://localhost:80`.
 
+### Opción C – Docker / Coolify (servidor propio con panel)
+La carpeta `servidor/` trae un `Dockerfile`. Los datos van en un volumen persistente montado en `/datos`
+(variable `ESCUELA_DATOS`). Pasos completos: [`servidor/despliegue/COOLIFY.md`](servidor/despliegue/COOLIFY.md).
+
 ### Opción B – Una PC de la escuela con Windows como servidor
 Edita `servidor/iniciar_servidor.bat` (nombre de la escuela y `ESCUELA_HOSTS` con la dirección pública) y dale doble clic. La primera vez instala todo y pide crear la cuenta de la dirección.
 Para que sea accesible desde internet instala `cloudflared` **en esa misma PC** apuntando a `http://localhost:8000` (el servidor solo confía en el túnel si corre en la misma computadora).
@@ -103,7 +107,7 @@ siguen siendo Bootstrap Icons.
   `ESCUELA_FOTO_IDENTIDAD` (sin ella se muestra el motivo del ave).
 - Logotipo oficial UPN en la cabecera, boletas y actas. Colores ajustables: `ESCUELA_COLOR_PRIMARIO`, `ESCUELA_COLOR_ACENTO`.
 
-**Variables de configuración:** `ESCUELA_NOMBRE`, `ESCUELA_HOSTS`, `ESCUELA_SECRET_KEY`, `ESCUELA_DEBUG` (0 en producción), `ESCUELA_HTTPS` (1 si solo se entra por https).
+**Variables de configuración:** `ESCUELA_NOMBRE`, `ESCUELA_HOSTS`, `ESCUELA_SECRET_KEY`, `ESCUELA_DEBUG` (0 en producción), `ESCUELA_HTTPS` (1 si solo se entra por https). En contenedores: `ESCUELA_DATOS` (carpeta de datos persistente), `ESCUELA_PROXIES` (acepta rangos, ej. `172.16.0.0/12`) y `ESCUELA_PROXY_WAITRESS`.
 
 ## 4. Roles y uso durante el ciclo escolar
 
