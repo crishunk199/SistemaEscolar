@@ -29,6 +29,20 @@ Ya estaba bien y se comprobó: cada alumno solo ve lo suyo, un maestro no ve gru
 Las pruebas `PruebasSeguridad` en `servidor/core/tests.py` repiten cada ataque; corre
 `python manage.py test core` después de cualquier cambio.
 
+### Revisión del 19 de diciembre de 2026
+- **Matriz de acceso** (`PruebasMatrizAcceso`): entra con los 8 tipos de usuario (administrador,
+  dirección, control escolar, coordinación, recursos materiales, docente, alumno y sin sesión) a
+  todas las páginas y comprueba que solo los roles autorizados las abren. Si se agrega una ruta
+  nueva sin declarar quién la puede ver, la prueba falla. No se encontraron accesos indebidos.
+- **Respaldos**: el respaldo de prueba copiaba un archivo vacío sin que nadie lo notara. Ahora cada
+  respaldo se comprueba (`integrity_check` y conteo de calificaciones) antes de borrar los viejos,
+  guarda también `clave_secreta.txt` y con `--copiar-a` deja otra copia fuera del servidor.
+- **Programa de maestros**: `escritorio/pruebas_cliente.py` comprueba que una captura sin internet
+  se conserva, se envía al volver la conexión, se reintenta ante errores temporales y se respalda
+  si el servidor la rechaza.
+- **Revisión automática en GitHub** (`.github/workflows/pruebas.yml`): en cada cambio y cada lunes
+  corre las pruebas, `pip-audit`, `check --deploy` y revisa que no falten migraciones.
+
 ## Lista para publicar en internet
 
 - [ ] `ESCUELA_HOSTS=calificaciones.tuescuela.edu.mx` (sin esto acepta cualquier dominio)
@@ -36,6 +50,6 @@ Las pruebas `PruebasSeguridad` en `servidor/core/tests.py` repiten cada ataque; 
 - [ ] Nunca `ESCUELA_DEBUG=1` en el servidor real
 - [ ] Correo real (`ESCUELA_SMTP_*`) para los códigos del enterado
 - [ ] Cambiar la contraseña de `admin` y no usar `datos_demo`
-- [ ] Respaldo diario de `db.sqlite3` y `clave_secreta.txt` (fuera del servidor)
+- [ ] Respaldo diario: `python manage.py respaldar --copiar-a <carpeta fuera del servidor>` (guarda la base y `clave_secreta.txt`)
 - [ ] Cada mes: `pip install -U -r requirements.txt` y `pip-audit -r requirements.txt`
 - [ ] Cada semana: `python manage.py verificar_bitacora`

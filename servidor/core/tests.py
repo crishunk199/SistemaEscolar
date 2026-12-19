@@ -123,10 +123,39 @@ class PruebasRevision(TestCase):
         self.assertLess(len(r.redirect_chain), 4)
         self.assertEqual(r.status_code, 200)
 
+
+# ====================================================================== respaldos
+from django.test import TransactionTestCase  # noqa: E402
+
+
+class PruebasRespaldo(TransactionTestCase):
+    """Sin transacción alrededor, igual que en el servidor real (SQLite no copia una base a media transacción)."""
+
+    def setUp(self):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=__import__("io").StringIO())
+
     def test_respaldo(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as externa:
+            call_command("respaldar", carpeta=d, copiar_a=externa, verbosity=0, stdout=__import__("io").StringIO())
+            respaldos = list(Path(d).glob("escuela_*.sqlite3"))
+            self.assertEqual(len(respaldos), 1)
+            # el respaldo trae los datos reales, no un archivo vacío
+            con = sqlite3.connect(respaldos[0])
+            total = con.execute("SELECT COUNT(*) FROM core_calificacion").fetchone()[0]
+            con.close()
+            self.assertEqual(total, Calificacion.objects.count())
+            self.assertGreater(total, 0)
+            self.assertEqual(len(list(Path(externa).glob("escuela_*.sqlite3"))), 1)
+
+    def test_respaldo_danado_se_detecta(self):
+        from django.core.management.base import CommandError
+        from .management.commands.respaldar import comprobar
         with tempfile.TemporaryDirectory() as d:
-            call_command("respaldar", carpeta=d, verbosity=0, stdout=__import__("io").StringIO())
-            self.assertEqual(len(list(Path(d).glob("escuela_*.sqlite3"))), 1)
+            malo = Path(d) / "malo.sqlite3"
+            malo.write_bytes(b"esto no es una base de datos" * 100)
+            with self.assertRaises(CommandError):
+                comprobar(malo)
 
 
 # ====================================================================== flujo de enterado y revisión
@@ -977,3 +1006,129 @@ class PruebasGestionEscolar(TestCase):
         # y puede agendar cita con su tutor aunque no le dé clase
         from .citas import maestros_del_alumno
         self.assertTrue(maestros_del_alumno(al).filter(pk=reyes.id).exists())
+
+
+# ====================================================================== matriz de acceso (todas las rutas × todos los roles)
+from django.urls import URLPattern, URLResolver, get_resolver  # noqa: E402
+
+
+def _rutas(resolver=None, prefijo=""):
+    for p in (resolver or get_resolver()).url_patterns:
+        if isinstance(p, URLResolver):
+            yield from _rutas(p, prefijo + str(p.pattern))
+        elif isinstance(p, URLPattern):
+            yield prefijo + str(p.pattern)
+
+
+class PruebasMatrizAcceso(TestCase):
+    """
+    Entra con cada tipo de usuario a CADA página del sistema y comprueba que solo los roles
+    autorizados la abren. Si alguien agrega una ruta nueva y no la registra aquí, esta prueba falla:
+    así ninguna página nueva queda abierta por descuido.
+    """
+    USUARIOS = ["admin", "direccion", "control", "coordinacion", "recursos", "mtra.lopez", "26001", None]
+    PERSONAL_TODO = {"admin", "direccion", "control", "coordinacion", "recursos"}
+    TODOS = set(USUARIOS)
+    CON_SESION = TODOS - {None}
+
+    # ruta -> quién puede abrirla (los demás deben recibir 403, 404 o ir a iniciar sesión)
+    PERMITIDOS = {
+        "": TODOS, "entrar/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
+        "cambiar-contrasena/": CON_SESION,
+        "alumno/": {"26001"}, "alumno/calificaciones/": {"26001"}, "alumno/horario/": {"26001"},
+        "alumno/historial/": {"26001"}, "alumno/tramites/": {"26001"}, "alumno/citas/": {"26001"},
+        "alumno/citas/agendar/<int:maestro_id>/": {"26001"}, "alumno/evaluacion/": {"26001"},
+        "alumno/boleta/": {"26001"}, "alumno/calificacion/<int:cal_id>/": {"26001"},
+        "maestro/": {"admin", "mtra.lopez"},
+        "maestro/captura/<int:asignacion_id>/<int:periodo_id>/": {"admin", "mtra.lopez"},
+        "maestro/excel/": {"admin", "mtra.lopez"}, "maestro/excel/plantilla/<int:periodo_id>/": {"admin", "mtra.lopez"},
+        "maestro/aclaraciones/": {"mtra.lopez"}, "maestro/aclaraciones/citar/": {"mtra.lopez"},
+        "maestro/horario/": {"mtra.lopez"}, "maestro/prorrogas/": {"mtra.lopez"}, "maestro/tutorias/": {"mtra.lopez"},
+        "panel/": PERSONAL_TODO,
+        "panel/personal/": {"admin"},
+        "panel/alumnos/": {"admin", "control"}, "panel/alumnos/<int:alumno_id>/": {"admin", "control"},
+        "panel/importar-alumnos/": {"admin", "control"}, "panel/importar-alumnos/contrasenas/": {"admin", "control"},
+        "panel/prorrogas/": {"admin", "control"}, "panel/tramites/": {"admin", "control"},
+        "panel/tramites/<int:tramite_id>/documento/": {"admin", "control"},
+        "panel/periodos/": {"admin", "control"}, "panel/dias-inhabiles/": {"admin", "control"},
+        "panel/restablecer/": {"admin", "control"},
+        "panel/maestros/": {"admin", "coordinacion"}, "panel/asignaciones/": {"admin", "coordinacion"},
+        "panel/revisiones/": {"admin", "coordinacion"}, "panel/tutorias/": {"admin", "coordinacion"},
+        "panel/evaluacion-docente/": {"admin", "direccion", "coordinacion"},
+        "panel/evaluacion-docente/<int:evaluacion_id>/": {"admin", "direccion", "coordinacion"},
+        "panel/evaluacion-docente/<int:evaluacion_id>/exportar/": {"admin", "direccion", "coordinacion"},
+        "panel/horario-clases/": PERSONAL_TODO,
+        "panel/aulas/": {"admin", "coordinacion", "recursos"},
+        "panel/aulas/<int:aula_id>/resguardo/": {"admin", "direccion", "recursos"},
+        "panel/inventario/": {"admin", "direccion", "recursos"},
+        "panel/inventario/nuevo/": {"admin", "recursos"}, "panel/inventario/<int:bien_id>/": {"admin", "recursos"},
+        "panel/avisos/": {"admin", "direccion", "control", "coordinacion"},
+        "panel/bitacora/": {"admin", "direccion"},
+        "panel/grupo/<int:grupo_id>/boletas/": {"admin", "direccion", "control"},
+        "panel/grupo/<int:grupo_id>/exportar/": {"admin", "direccion", "control"},
+        "panel/seguimiento/<int:periodo_id>/": {"admin", "direccion", "control", "coordinacion"},
+        "panel/calificacion/<int:cal_id>/": {"admin", "direccion", "control", "coordinacion"},
+        "panel/acta/cerrar/<int:asignacion_id>/<int:periodo_id>/": {"admin", "control"},
+    }
+    # Rutas que se prueban en otras clases porque necesitan un objeto creado por el flujo
+    # (una revisión, un acta cerrada, una evaluación abierta) o solo aceptan POST / token del programa.
+    PROBADAS_EN_OTRA_PARTE = {
+        "salir/", "alumno/calificacion/<int:cal_id>/confirmar/",
+        "alumno/evaluacion/<int:evaluacion_id>/<int:asignacion_id>/", "maestro/revision/<int:sol_id>/",
+        "panel/escalada/<int:sol_id>/", "acta/<uuid:folio>/",
+        "api/login", "api/logout", "api/mis-clases", "api/calificaciones/<int:asignacion_id>/<int:periodo_id>",
+        "api/excel/plantilla/<int:periodo_id>", "api/excel/importar",
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def _url(self, ruta):
+        from .models import Aula, Bien, EvaluacionDocente
+        al = Alumno.objects.get(matricula="26001")
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez", grupo__ciclo__activo=True).first()
+        periodo = Periodo.objects.filter(ciclo=asig.grupo.ciclo).first()
+        valores = {
+            "<int:maestro_id>": asig.maestro_id, "<int:cal_id>": Calificacion.objects.filter(alumno=al).first().id,
+            "<int:asignacion_id>": asig.id, "<int:periodo_id>": periodo.id, "<int:alumno_id>": al.id,
+            "<int:tramite_id>": Tramite.objects.first().id, "<int:evaluacion_id>": EvaluacionDocente.objects.filter(cierra__lt=timezone.now()).first().id,
+            "<int:aula_id>": Aula.objects.first().id, "<int:bien_id>": Bien.objects.first().id,
+            "<int:grupo_id>": asig.grupo_id, "<uuid:folio>": "00000000-0000-0000-0000-000000000000",
+        }
+        url = "/" + ruta
+        for k, v in valores.items():
+            url = url.replace(k, str(v))
+        return url
+
+    def test_toda_ruta_tiene_permisos_definidos(self):
+        sin_definir = [r for r in _rutas() if not r.startswith("administracion/")
+                       and r not in self.PERMITIDOS and r not in self.PROBADAS_EN_OTRA_PARTE]
+        self.assertEqual(sin_definir, [], "Rutas nuevas sin permisos en PruebasMatrizAcceso.PERMITIDOS")
+
+    def test_cada_usuario_solo_abre_lo_suyo(self):
+        from django.contrib.auth import get_user_model
+        entrar = "/entrar/"
+        fallas = []
+        for u in self.USUARIOS:
+            c = Client()
+            if u:
+                c.force_login(get_user_model().objects.get(username=u))
+            for ruta, permitidos in self.PERMITIDOS.items():
+                r = c.get(self._url(ruta))
+                al_login = r.status_code == 302 and r["Location"].startswith(entrar)
+                if u in permitidos:
+                    if r.status_code not in (200, 302) or (al_login and ruta != "salir/"):
+                        fallas.append(f"{u} debería abrir /{ruta} y recibió {r.status_code}")
+                elif r.status_code == 200 or (r.status_code == 302 and not al_login and ruta != ""):
+                    fallas.append(f"{u} NO debería abrir /{ruta} y recibió {r.status_code}")
+        self.assertEqual(fallas, [])
+
+    def test_administracion_tecnica_solo_admin_general(self):
+        from django.contrib.auth import get_user_model
+        for u in self.USUARIOS:
+            c = Client()
+            if u:
+                c.force_login(get_user_model().objects.get(username=u))
+            r = c.get("/administracion/core/calificacion/")
+            self.assertEqual(r.status_code == 200, u == "admin", u)

@@ -13,3 +13,4 @@ escritorio/build/
 escritorio/dist/
 *.spec
 servidor/.credenciales_prueba
+servidor/file:*

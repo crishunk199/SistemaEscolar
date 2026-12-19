@@ -53,4 +53,6 @@ En **Scheduled Tasks** del recurso agrega una tarea diaria:
 - Command: `python manage.py respaldar`
 - Frequency: `0 2 * * *`
 
-Los respaldos quedan en `/datos/respaldos` (dentro del volumen). Cópialos también fuera del servidor.
+Los respaldos quedan en `/datos/respaldos` (dentro del volumen), junto con `clave_secreta.txt`. Cada uno se
+comprueba antes de borrar los viejos. Cópialos también fuera del servidor: si montas otro volumen o una
+unidad de red, usa `python manage.py respaldar --copiar-a /ruta/de/esa/unidad`.
