@@ -20,8 +20,9 @@ class ClienteFalso:
         self.respuesta = respuesta
         self.recibidas = []
 
-    def guardar(self, asignacion_id, periodo_id, calificaciones):
+    def guardar(self, asignacion_id, periodo_id, calificaciones, capturado_en=None):
         self.recibidas.append((asignacion_id, periodo_id))
+        self.capturado_en = capturado_en
         if isinstance(self.respuesta, Exception):
             raise self.respuesta
         return self.respuesta
@@ -55,6 +56,20 @@ class PruebasEnviosPendientes(unittest.TestCase):
         self.assertEqual((enviados, quedan), (1, 0))
         self.assertEqual(api.pendientes(), [])
         self.assertIn("1 guardadas", msgs[0])
+
+    def test_envia_la_hora_de_la_captura(self):
+        self.capturar()
+        cliente = ClienteFalso({"guardadas": 1})
+        api.enviar_pendientes(cliente, "mtra.lopez")
+        self.assertIsInstance(cliente.capturado_en, float)
+
+    def test_conflicto_se_avisa_y_se_respalda(self):
+        self.capturar()
+        respuesta = {"guardadas": 0, "errores": [{"alumno_id": 1, "conflicto": True, "error": "Se cambió"}]}
+        _, quedan, msgs = api.enviar_pendientes(ClienteFalso(respuesta), "mtra.lopez")
+        self.assertEqual(quedan, 0)
+        self.assertIn("cambió en el sistema", msgs[0])
+        self.assertEqual(len(api.leer_json(api.ARCHIVO_RECHAZADOS, [])), 1)
 
     def test_error_temporal_del_servidor_se_reintenta(self):
         for status in (401, 429, 500, 503):

@@ -1033,7 +1033,7 @@ class PruebasMatrizAcceso(TestCase):
 
     # ruta -> quién puede abrirla (los demás deben recibir 403, 404 o ir a iniciar sesión)
     PERMITIDOS = {
-        "": TODOS, "entrar/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
+        "": TODOS, "entrar/": TODOS, "salud/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
         "cambiar-contrasena/": CON_SESION,
         "alumno/": {"26001"}, "alumno/calificaciones/": {"26001"}, "alumno/horario/": {"26001"},
         "alumno/historial/": {"26001"}, "alumno/tramites/": {"26001"}, "alumno/citas/": {"26001"},
@@ -1132,3 +1132,98 @@ class PruebasMatrizAcceso(TestCase):
                 c.force_login(get_user_model().objects.get(username=u))
             r = c.get("/administracion/core/calificacion/")
             self.assertEqual(r.status_code == 200, u == "admin", u)
+
+
+# ====================================================================== correcciones de la revisión del 19-dic-2026
+class PruebasCorrecciones(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def setUp(self):
+        cache.clear()
+
+    def _token(self):
+        r = self.client.post("/api/login", json.dumps({"usuario": "mtra.lopez", "contrasena": "maestro123"}),
+                             content_type="application/json")
+        return r.json()["token"]
+
+    def _enviar(self, t, asig, per, alumno, valor, capturado_en=None):
+        datos = {"calificaciones": [{"alumno_id": alumno.id, "valor": valor}]}
+        if capturado_en is not None:
+            datos["capturado_en"] = capturado_en
+        return self.client.post(f"/api/calificaciones/{asig.id}/{per.id}", json.dumps(datos),
+                                content_type="application/json", HTTP_AUTHORIZATION=f"Token {t}").json()
+
+    def test_captura_sin_internet_no_pisa_un_cambio_posterior(self):
+        t = self._token()
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez", grupo__ciclo__activo=True).first()
+        per = Periodo.objects.get(ciclo__activo=True, orden=2)
+        alumno = asig.grupo.alumnos.first()
+        hace_una_hora = (timezone.now() - timedelta(hours=1)).timestamp()
+        # la PC guardó 7.0 sin internet hace una hora; mientras, desde la web se capturó 9.0
+        self.assertEqual(self._enviar(t, asig, per, alumno, "9.0")["guardadas"], 1)
+        r = self._enviar(t, asig, per, alumno, "7.0", capturado_en=hace_una_hora)
+        self.assertEqual(r["guardadas"], 0)
+        self.assertTrue(r["errores"][0]["conflicto"])
+        self.assertEqual(Calificacion.objects.get(alumno=alumno, asignacion=asig, periodo=per).valor, Decimal("9.0"))
+        # una captura sin internet MÁS NUEVA que el último cambio sí se guarda
+        r = self._enviar(t, asig, per, alumno, "8.0", capturado_en=timezone.now().timestamp() + 5)
+        self.assertEqual(r["guardadas"], 1)
+        # y una fecha basura se rechaza con mensaje, no con error 500
+        r = self.client.post(f"/api/calificaciones/{asig.id}/{per.id}",
+                             json.dumps({"calificaciones": [], "capturado_en": "ayer"}),
+                             content_type="application/json", HTTP_AUTHORIZATION=f"Token {t}")
+        self.assertEqual(r.status_code, 400)
+
+    def test_boletas_del_grupo_iguales_a_las_individuales(self):
+        from .servicios import boleta, boletas_de_grupo
+        grupo = Asignacion.objects.filter(grupo__ciclo__activo=True).first().grupo
+        alumnos = list(Alumno.objects.filter(grupo=grupo, activo=True))
+        for solo in (True, False):
+            for a, b in boletas_de_grupo(grupo, alumnos, solo_publicadas=solo):
+                self.assertEqual(b, boleta(a, solo_publicadas=solo))
+
+    def test_boletas_del_grupo_con_pocas_consultas(self):
+        c = Client()
+        c.force_login(User.objects.get(username="control"))
+        grupo = Asignacion.objects.filter(grupo__ciclo__activo=True).first().grupo
+        c.get(f"/panel/grupo/{grupo.id}/boletas/")
+        with self.assertNumQueries(11):
+            self.assertEqual(c.get(f"/panel/grupo/{grupo.id}/boletas/").status_code, 200)
+
+    def test_excel_bomba_zip_se_rechaza(self):
+        import zipfile
+        from . import excel
+        b = _io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("xl/worksheets/sheet1.xml", b"0" * (60 * 1024 * 1024))  # 60 MB que comprimen a ~60 KB
+        self.assertLess(len(b.getvalue()), excel.TAMANO_MAXIMO)
+        with self.assertRaisesMessage(excel.ErrorExcel, "demasiado grande"):
+            excel._abrir(b.getvalue())
+
+    def test_parametros_basura_no_dan_error_500(self):
+        c = Client(raise_request_exception=False)
+        c.force_login(User.objects.get(username="mtra.lopez"))
+        per = Periodo.objects.filter(ciclo__activo=True).first()
+        for url in ("/maestro/excel/?asignacion=abc&periodo=xyz", f"/maestro/excel/plantilla/{per.id}/?asignacion=abc"):
+            self.assertLess(c.get(url).status_code, 500, url)
+        r = self.client.get(f"/api/excel/plantilla/{per.id}?asignacion=abc", HTTP_AUTHORIZATION=f"Token {self._token()}")
+        self.assertEqual(r.status_code, 404)
+        c.force_login(User.objects.get(username="recursos"))
+        self.assertEqual(c.get("/panel/inventario/?aula=abc").status_code, 200)
+        c.force_login(User.objects.get(username="26001"))
+        maestro = Maestro.objects.filter(asignaciones__grupo__alumnos__matricula="26001").first()
+        self.assertLess(c.get(f"/alumno/citas/agendar/{maestro.id}/?cal=abc").status_code, 500)
+
+    def test_salud(self):
+        r = Client().get("/salud/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"ok": True})
+
+    def test_errores_quedan_en_el_registro(self):
+        import logging
+        from django.conf import settings as conf
+        handlers = {h.__class__.__name__ for h in logging.getLogger("django.request").handlers}
+        self.assertIn("RotatingFileHandler", handlers)
+        self.assertTrue(Path(conf.LOGS_DIR).is_dir())

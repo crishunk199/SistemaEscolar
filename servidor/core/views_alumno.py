@@ -12,7 +12,7 @@ from django.utils import timezone
 from . import citas as servicio_citas
 from .flujo import registrar_evento
 from .models import Aviso, Calificacion, Cita, SolicitudRevision, Tramite
-from .servicios import boleta
+from .servicios import boleta, entero
 
 C = Calificacion
 TRAMITES_ABIERTOS_MAXIMOS = 3
@@ -220,7 +220,7 @@ def agendar(request, maestro_id):
     maestro = get_object_or_404(servicio_citas.maestros_del_alumno(alumno), pk=maestro_id)
     cal = None
     if request.GET.get("cal") or request.POST.get("cal"):
-        cal = _visibles(alumno).filter(pk=request.GET.get("cal") or request.POST.get("cal"),
+        cal = _visibles(alumno).filter(pk=entero(request.GET.get("cal") or request.POST.get("cal")),
                                        asignacion__maestro=maestro).first()
     if request.method == "POST":
         try:

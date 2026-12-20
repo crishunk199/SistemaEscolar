@@ -158,9 +158,12 @@ class Cliente:
         return self._pedir("POST", "/api/excel/importar",
                            {"archivo": base64.b64encode(contenido).decode("ascii"), "aplicar": bool(aplicar)})
 
-    def guardar(self, asignacion_id, periodo_id, calificaciones):
-        return self._pedir("POST", f"/api/calificaciones/{asignacion_id}/{periodo_id}",
-                           {"calificaciones": calificaciones})
+    def guardar(self, asignacion_id, periodo_id, calificaciones, capturado_en=None):
+        datos = {"calificaciones": calificaciones}
+        if capturado_en is not None:
+            # captura hecha sin internet: el servidor no pisa cambios hechos después de esta hora
+            datos["capturado_en"] = capturado_en
+        return self._pedir("POST", f"/api/calificaciones/{asignacion_id}/{periodo_id}", datos)
 
 
 # --- Envíos pendientes (cuando se cae el internet)
@@ -189,6 +192,7 @@ def agregar_pendiente(usuario, servidor, asignacion_id, periodo_id, descripcion,
         "usuario": usuario, "servidor": servidor,
         "asignacion_id": asignacion_id, "periodo_id": periodo_id, "descripcion": descripcion,
         "calificaciones": calificaciones, "fecha": time.strftime("%Y-%m-%d %H:%M"),
+        "capturado_en": time.time(),
     })
     escribir_json(ARCHIVO_PENDIENTES, lista)
 
@@ -208,11 +212,18 @@ def enviar_pendientes(cliente, usuario):
             conservar.append(p)
             continue
         try:
-            r = cliente.guardar(p["asignacion_id"], p["periodo_id"], p["calificaciones"])
+            r = cliente.guardar(p["asignacion_id"], p["periodo_id"], p["calificaciones"], p.get("capturado_en"))
             enviados += 1
             msg = f"{p['descripcion']}: {r['guardadas']} guardadas"
             if r.get("errores"):
-                msg += f", {len(r['errores'])} con error"
+                conflictos = [e for e in r["errores"] if e.get("conflicto")]
+                msg += f", {len(r['errores'])} sin guardar"
+                if conflictos:
+                    msg += (f" ({len(conflictos)} porque alguien las cambió en el sistema después de tu captura;"
+                            " revisa esa lista)")
+                # lo que el servidor no aceptó se guarda aparte para no perderlo
+                _respaldar_rechazado(dict(p, rechazo=r["errores"]))
+                msg += f". Copia en {ARCHIVO_RECHAZADOS.name}"
             mensajes.append(msg)
         except SinConexion:
             conservar.append(p)

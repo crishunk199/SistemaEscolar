@@ -40,6 +40,15 @@ Las pruebas `PruebasSeguridad` en `servidor/core/tests.py` repiten cada ataque; 
 - **Programa de maestros**: `escritorio/pruebas_cliente.py` comprueba que una captura sin internet
   se conserva, se envía al volver la conexión, se reintenta ante errores temporales y se respalda
   si el servidor la rechaza.
+- **Registro de errores** en `<ESCUELA_DATOS>/logs/errores.log` (rotado) y aviso por correo opcional
+  (`ESCUELA_CORREO_ERRORES`). Ruta `/salud/` para Coolify y monitores externos.
+- **Capturas sin internet**: el programa manda la hora de la captura; si la calificación cambió en el
+  sistema después de esa hora, el servidor no la sobrescribe y el programa avisa y guarda una copia.
+- **Excel**: antes de abrirlo se revisa su tamaño descomprimido (bomba zip) y se lee con `defusedxml`.
+- **Parámetros inválidos en la URL** (`?asignacion=abc`) ya no provocan errores 500 (5 lugares corregidos).
+- **Rendimiento**: páginas comprimidas con gzip; CSS, JS, letras e íconos servidos por WhiteNoise
+  comprimidos y con caché de un año (nombres con huella). Boletas de un grupo: de 3 consultas por alumno
+  a 11 en total.
 - **Revisión automática en GitHub** (`.github/workflows/pruebas.yml`): en cada cambio y cada lunes
   corre las pruebas, `pip-audit`, `check --deploy` y revisa que no falten migraciones.
 

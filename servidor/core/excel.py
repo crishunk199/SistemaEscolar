@@ -11,6 +11,7 @@ Calificaciones por Excel para docentes.
 Una celda vacía en Excel significa «no cambiar», nunca «borrar».
 """
 import io
+import zipfile
 from decimal import Decimal
 
 from django.conf import settings
@@ -22,6 +23,8 @@ HOJA_SISTEMA = "_sistema"
 FILA_ENCABEZADO = 4
 COLUMNAS = ["id", "Matrícula", "Alumno", "Calificación", "Faltas", "Observaciones", "Estado"]
 TAMANO_MAXIMO = 2 * 1024 * 1024
+TAMANO_DESCOMPRIMIDO_MAXIMO = 50 * 1024 * 1024  # holgado: un libro con todos los grupos pesa unos cuantos MB
+PIEZAS_MAXIMAS = 500
 
 
 class ErrorExcel(Exception):
@@ -135,6 +138,16 @@ def _abrir(contenido):
         raise ErrorExcel("El archivo pesa más de 2 MB.")
     if not contenido.startswith(b"PK"):
         raise ErrorExcel("El archivo no es un Excel .xlsx (guárdalo como «Libro de Excel»).")
+    # Un .xlsx es un zip: uno de 2 MB puede "inflarse" a varios GB y agotar la memoria del servidor.
+    # Se revisa el tamaño real ANTES de abrirlo. Una plantilla normal descomprimida pesa menos de 1 MB.
+    try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            piezas = z.infolist()
+            descomprimido = sum(i.file_size for i in piezas)
+    except (zipfile.BadZipFile, ValueError):
+        raise ErrorExcel("No se pudo leer el archivo de Excel. ¿Está dañado o protegido con contraseña?")
+    if len(piezas) > PIEZAS_MAXIMAS or descomprimido > TAMANO_DESCOMPRIMIDO_MAXIMO:
+        raise ErrorExcel("El archivo de Excel es demasiado grande. Usa la plantilla del sistema.")
     try:
         return load_workbook(io.BytesIO(contenido), data_only=True)
     except Exception:

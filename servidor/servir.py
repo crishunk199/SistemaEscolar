@@ -15,7 +15,6 @@ django.setup()
 call_command("migrate", interactive=False, verbosity=0)
 call_command("collectstatic", interactive=False, verbosity=0)
 
-from django.contrib.staticfiles.handlers import StaticFilesHandler  # noqa: E402
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 from waitress import serve  # noqa: E402
 
@@ -34,7 +33,7 @@ datos = os.environ.get("ESCUELA_DATOS")
 if datos:
     print(f"Datos (base de datos, cache, clave, respaldos) en: {datos}")
 serve(
-    StaticFilesHandler(get_wsgi_application()),
+    get_wsgi_application(),  # WhiteNoise (en settings) sirve los archivos estáticos comprimidos
     host="0.0.0.0", port=puerto, threads=8,
     trusted_proxy=proxy_waitress,
     trusted_proxy_headers={"x-forwarded-proto", "x-forwarded-for"},

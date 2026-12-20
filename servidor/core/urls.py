@@ -5,6 +5,7 @@ from . import views_recursos as vr
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
+    path("salud/", views.salud, name="salud"),
     # ---------------------------------------------------------------- alumno
     path("alumno/", va.inicio, name="alumno_inicio"),
     path("alumno/calificaciones/", va.calificaciones, name="alumno_calificaciones"),

@@ -13,6 +13,12 @@ const copias = [
 for (const [de, a] of copias) {
   const final = path.join(destino, a);
   fs.mkdirSync(path.dirname(final), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, de), final);
+  if (a.endsWith(".js")) {
+    // sin el comentario del mapa de depuración (.map), que no se publica y rompería collectstatic
+    const js = fs.readFileSync(path.join(__dirname, de), "utf8").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n");
+    fs.writeFileSync(final, js);
+  } else {
+    fs.copyFileSync(path.join(__dirname, de), final);
+  }
   console.log("copiado", a);
 }
