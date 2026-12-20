@@ -224,6 +224,7 @@ frontend/
   scss/_marca.scss       variables CSS de marca y modo oscuro (cambiables sin recompilar)
   scss/_componentes.scss botones, barra, etiquetas de estado, captura (mixins, @each, anidación)
   scss/_compat.scss      clases de las plantillas anteriores heredando de Bootstrap con @extend
+  scss/_iconos.scss      solo los íconos usados (lo genera iconos.py, no se edita a mano)
   scss/fuentes.scss      Montserrat y Nunito Sans servidas desde el propio sistema
   js/app.js              interactividad (ver abajo)
 ```
@@ -237,6 +238,14 @@ npm install        # una vez (Bootstrap 5.3, Bootstrap Icons, Sass)
 npm run build      # compila scss/app.scss -> static/core/css/app.css y copia los JS
 npm run watch      # recompila solo mientras editas
 ```
+
+**Íconos:** para que el sistema sea ligero solo se incluyen los íconos de Bootstrap Icons que se usan
+(unos 100 de 2 000; la fuente pesa 8 KB en lugar de 134 KB). Si usas un ícono nuevo (`bi-algo`), corre
+una vez `pip install fonttools brotli` y luego `python iconos.py && npm run css` dentro de `frontend`.
+La prueba `test_iconos_usados_existen` avisa si se olvidó.
+
+**Dibujos del portal:** son archivos `.svg` en `static/core/img/portal/` (el navegador los guarda en caché);
+los motivos que cambian de color con el tema siguen dentro de las plantillas en `templates/core/motivos/`.
 
 **Qué hace `app.js`:** modo claro/oscuro recordado · avisos flotantes (toasts) · validación de formularios
 sin enviar · botón "Enviando…" que evita doble envío · ver/ocultar contraseña · campos que aparecen según

@@ -1227,3 +1227,42 @@ class PruebasCorrecciones(TestCase):
         handlers = {h.__class__.__name__ for h in logging.getLogger("django.request").handlers}
         self.assertIn("RotatingFileHandler", handlers)
         self.assertTrue(Path(conf.LOGS_DIR).is_dir())
+
+
+# ---------------------------------------------------------------------------
+#  Archivos de la interfaz (paso 2, «más ligero»): que no falte nada al recortar
+# ---------------------------------------------------------------------------
+class PruebasArchivosInterfaz(TestCase):
+    CORE = Path(__file__).resolve().parent
+
+    def _textos(self, *patrones):
+        for patron in patrones:
+            for archivo in self.CORE.rglob(patron):
+                if "static" in archivo.parts or "migrations" in archivo.parts:
+                    continue
+                yield archivo, archivo.read_text(encoding="utf-8")
+
+    def test_iconos_usados_existen(self):
+        """Cada «bi-nombre» de las plantillas o el Python está en el CSS recortado
+        (si falla: cd frontend && python iconos.py && npm run css)."""
+        css = (self.CORE / "static/core/css/app.css").read_text(encoding="utf-8")
+        js = (self.CORE / "static/core/js/app.js").read_text(encoding="utf-8")
+        faltan = set()
+        textos = list(self._textos("*.html", "*.py")) + [(Path("app.js"), js)]
+        for archivo, texto in textos:
+            if archivo.name == "tests.py":
+                continue
+            for nombre in re.findall(r"\bbi-([a-z0-9]+(?:-[a-z0-9]+)*)", texto):
+                if f".bi-{nombre}::before" not in css and f".bi-{nombre}:before" not in css:
+                    faltan.add(f"bi-{nombre} ({archivo.name})")
+        self.assertFalse(faltan, f"Íconos sin recortar: {sorted(faltan)}")
+
+    def test_archivos_estaticos_existen(self):
+        """Cada {% static '...' %} de las plantillas existe (si no, la página da error 500 en producción)."""
+        from django.contrib.staticfiles import finders
+        faltan = []
+        for archivo, texto in self._textos("*.html"):
+            for ruta in re.findall(r"\{%\s*static\s+['\"]([^'\"]+)['\"]", texto):
+                if not finders.find(ruta):
+                    faltan.append(f"{ruta} ({archivo.name})")
+        self.assertFalse(faltan, f"Archivos estáticos que no existen: {faltan}")
