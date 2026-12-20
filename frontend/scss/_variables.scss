@@ -11,6 +11,18 @@ $papel:        #FBF6EC;   // tarjetas
 $arena:        #E6D5BC;   // bordes suaves
 $cafe-texto:   #5B3A2C;   // texto secundario
 
+// Modo de día «Barro claro»: el café de Chililico sobre fondo blanco, con bordes suaves.
+// (El modo de noche sigue usando la paleta de arriba.)
+$dia-fondo:    #FFFBF5;   // fondo de la página
+$dia-papel:    #FFFFFF;   // tarjetas, tablas y campos
+$dia-suave:    #F6EBDD;   // encabezados de tabla, chips, íconos
+$dia-borde:    #E7D8C6;   // bordes de tarjetas y tablas
+$dia-campo:    #A38771;   // borde de campos de texto (contraste 3.3:1, WCAG 1.4.11)
+$dia-tinta:    #3A2118;   // texto principal
+$dia-sec:      #6E5245;   // texto secundario
+$dia-marca:    #5A2C1C;   // botones, enlaces, menú
+$dia-acento:   #B4532A;   // terracota: barras de avance y detalles
+
 // nombres que ya usaban otros parciales
 $upn-azul:  #005cab;      // solo para el logotipo oficial
 $upn-barro: $barro-rojizo;
@@ -23,14 +35,14 @@ $warning:   #C58A1E;
 $success:   #4E6B2E;
 $info:      #3F6F8F;
 
-$body-bg:    $crema;
-$body-color: $barro;
-$link-color: $barro;
+$body-bg:    $dia-fondo;
+$body-color: $dia-tinta;
+$link-color: $dia-marca;
 
 $font-family-sans-serif: "Nunito Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 $headings-font-family:   "Montserrat", system-ui, sans-serif;
 $headings-font-weight:   800;
-$headings-color:         $barro;
+$headings-color:         $dia-tinta;
 
 $border-radius:    1rem;
 $border-radius-sm: .6rem;
@@ -41,13 +53,13 @@ $btn-border-radius-lg: 50rem;
 $btn-font-weight: 700;
 $btn-padding-x: 1.25rem;
 $input-border-width:  1.5px;
-$input-border-color:  $barro;
+$input-border-color:  $dia-campo;
 $input-border-radius: .75rem;
-$input-bg:            #FFFDF8;
+$input-bg:            $dia-papel;
 $card-border-width:   2px;
-$card-border-color:   $barro;
+$card-border-color:   $dia-borde;
 $card-border-radius:  1.25rem;
-$card-bg:             $papel;
+$card-bg:             $dia-papel;
 $enable-shadows: false;
 $enable-negative-margins: true;
 $navbar-padding-y: .7rem;

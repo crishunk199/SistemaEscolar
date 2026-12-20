@@ -95,7 +95,7 @@ Para que sea accesible desde internet instala `cloudflared` **en esa misma PC** 
 Esa PC debe quedarse encendida.
 
 **Apariencia:** modo claro y oscuro (botón luna/sol; respeta la preferencia del teléfono o PC y se recuerda).
-**Diseño:** sigue el lienzo *Portal UPN Huejutla · Chililico*: café del engobe `#4A2418`, crema `#F2E6D0`,
+**Diseño:** sigue el lienzo *Portal UPN Huejutla · Chililico*: café del engobe `#4A2418`, crema `#F2E6D0` (modo de noche); de día, «Barro claro»: fondo `#FFFBF5`, tarjetas blancas, café `#5A2C1C` y terracota `#B4532A`,
 papel `#FBF6EC`, Montserrat (títulos) y Nunito Sans (texto), botones de píldora, tarjetas con borde de 2 px y las
 cenefas (zigzag del jarro, festón del borde, guía del plato). Los motivos (flor-sol, flor de abanico con espiral,
 ave con abanico, hoja de pluma, margarita del plato, abanico de la copa) se copiaron tal cual del lienzo en

@@ -52,8 +52,8 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 NOMBRE_ESCUELA = os.environ.get("ESCUELA_NOMBRE", "Escuela de Ejemplo")
 # Colores del portal Chililico: café del engobe (principal) y barro rojizo (acento).
 # El azul oficial #005cab se conserva solo en el logotipo.
-COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#4A2418")
-COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#9C3E25")
+COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#5A2C1C")
+COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#B4532A")
 SIGLAS_ESCUELA = os.environ.get("ESCUELA_SIGLAS", "UPN")
 # Datos del pie del portal (se ocultan si están vacíos)
 DIRECCION_ESCUELA = os.environ.get("ESCUELA_DIRECCION", "")
