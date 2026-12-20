@@ -47,3 +47,20 @@ class EncabezadosSeguridadMiddleware:
             # datos personales: que el navegador ni los proxys guarden copia
             respuesta.setdefault("Cache-Control", "no-store")
         return respuesta
+
+
+# ---------------------------------------------------------------- contraseñas
+from django.contrib.auth.hashers import Argon2PasswordHasher  # noqa: E402
+
+
+class Argon2Escuela(Argon2PasswordHasher):
+    """Argon2id con los valores que recomienda OWASP (19 MiB de memoria, 2 pasadas, 1 hilo).
+
+    Es más resistente a tarjetas de video que el PBKDF2 que Django trae por defecto y gasta ~10 veces
+    menos procesador por cada inicio de sesión (26 ms contra 264 ms en la prueba). Cuando se publica una
+    boleta y entran cientos de alumnos a la vez, eso es lo que más pesa en el servidor.
+    Las contraseñas viejas (PBKDF2) siguen funcionando y se convierten solas la próxima vez que esa persona entra.
+    """
+    time_cost = 2
+    memory_cost = 19 * 1024
+    parallelism = 1

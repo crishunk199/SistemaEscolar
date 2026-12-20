@@ -3,6 +3,7 @@
 Django>=5.2.17,<5.3 ; python_version < "3.12"   # 5.2 LTS (Python 3.10 y 3.11)
 Django>=6.1.4 ; python_version >= "3.12"
 qrcode>=8.0          # código QR de verificación en las actas (BSD)
+argon2-cffi>=25.1.0  # contraseñas con Argon2id, más ligero y seguro que PBKDF2 (MIT)
 openpyxl>=3.1.5      # plantillas y carga de calificaciones en Excel (MIT)
 defusedxml>=0.7.1    # openpyxl lo usa para leer Excel ajenos sin ataques de XML (PSF)
 whitenoise>=6.8      # archivos estáticos comprimidos y con caché (MIT)

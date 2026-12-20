@@ -125,9 +125,13 @@ class PruebasRevision(TestCase):
 
 
 # ====================================================================== respaldos
+import unittest  # noqa: E402
+
+from django.db import connection  # noqa: E402
 from django.test import TransactionTestCase  # noqa: E402
 
 
+@unittest.skipUnless(connection.vendor == "sqlite", "el comando respaldar es para SQLite; PostgreSQL usa pg_dump")
 class PruebasRespaldo(TransactionTestCase):
     """Sin transacción alrededor, igual que en el servidor real (SQLite no copia una base a media transacción)."""
 
@@ -492,7 +496,8 @@ class PruebasSeguridad(TestCase):
         t = self._token()
         asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez").first()
         alumno = asig.grupo.alumnos.first()
-        r = self.client.post(f"/api/calificaciones/{asig.id}/2",
+        periodo = Periodo.objects.get(ciclo=asig.grupo.ciclo, orden=2)
+        r = self.client.post(f"/api/calificaciones/{asig.id}/{periodo.id}",
                              json.dumps({"calificaciones": [{"alumno_id": alumno.id, "valor": "8", "faltas": 99999}]}),
                              content_type="application/json", HTTP_AUTHORIZATION=f"Token {t}")
         self.assertEqual(r.json()["guardadas"], 0)
@@ -953,8 +958,9 @@ class PruebasGestionEscolar(TestCase):
         self.assertIsNotNone(r.context["tutor"])
         r = self.entrar("mtra.lopez").get("/maestro/horario/")
         self.assertIsNotNone(r.context["tabla"])
-        self.assertEqual(self.entrar("direccion").post("/panel/horario-clases/", {"borrar": 1}).status_code, 302)
-        self.assertTrue(ClaseHorario.objects.filter(pk=1).exists())  # dirección solo consulta
+        clase = ClaseHorario.objects.first()
+        self.assertEqual(self.entrar("direccion").post("/panel/horario-clases/", {"borrar": clase.pk}).status_code, 302)
+        self.assertTrue(ClaseHorario.objects.filter(pk=clase.pk).exists())  # dirección solo consulta
 
     # ---------------- inventario
     def test_inventario_alta_traslado_y_baja(self):
@@ -1227,3 +1233,24 @@ class PruebasCorrecciones(TestCase):
         handlers = {h.__class__.__name__ for h in logging.getLogger("django.request").handlers}
         self.assertIn("RotatingFileHandler", handlers)
         self.assertTrue(Path(conf.LOGS_DIR).is_dir())
+
+
+# ====================================================================== contraseñas
+class PruebasContrasenas(TestCase):
+    def test_nuevas_con_argon2id_ligero(self):
+        from django.contrib.auth.hashers import make_password
+        cifrada = make_password("una-contraseña-larga")
+        self.assertTrue(cifrada.startswith("argon2$argon2id$v=19$m=19456,t=2,p=1$"))
+
+    def test_las_viejas_siguen_sirviendo_y_se_convierten(self):
+        from django.contrib.auth import authenticate
+        from django.contrib.auth.hashers import PBKDF2PasswordHasher
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_user("antiguo")
+        u.password = PBKDF2PasswordHasher().encode("clave-de-antes-123", "salbaseparaprueba")
+        u.save()
+        self.assertIsNotNone(authenticate(username="antiguo", password="clave-de-antes-123"))
+        u.refresh_from_db()
+        self.assertTrue(u.password.startswith("argon2$"))
+        self.assertIsNotNone(authenticate(username="antiguo", password="clave-de-antes-123"))
+        self.assertIsNone(authenticate(username="antiguo", password="otra"))

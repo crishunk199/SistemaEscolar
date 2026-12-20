@@ -41,7 +41,9 @@ python3 -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
 
 ## 5. Primer arranque
-Dale **Deploy**. Al arrancar, `servir.py` aplica migraciones y junta los archivos estáticos.
+Dale **Deploy**. Al arrancar, `servir.py` aplica migraciones, junta los archivos estáticos y arranca Gunicorn
+con un proceso por núcleo (hasta 4, unos 100 MB de memoria cada uno). En un servidor de 1 GB de RAM pon
+`ESCUELA_PROCESOS=2`.
 Para crear el administrador o datos de prueba, abre **Terminal** del recurso en Coolify:
 ```bash
 python manage.py createsuperuser

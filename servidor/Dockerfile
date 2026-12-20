@@ -28,5 +28,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=60s --timeout=5s --start-period=60s --retries=3 \
   CMD ["python", "salud.py"]
 
-# servir.py aplica migraciones, junta los archivos estáticos y arranca Waitress
+# servir.py aplica migraciones, junta los archivos estáticos y arranca Gunicorn con varios procesos
+# (uno por núcleo, hasta 4; cámbialo con ESCUELA_PROCESOS)
 CMD ["python", "servir.py"]

@@ -154,6 +154,12 @@ MINUTOS_BLOQUEO = 15
 # Días sin uso tras los cuales el programa de escritorio debe volver a iniciar sesión
 DIAS_VIGENCIA_TOKEN = 30
 
+# Primero el que se usa para contraseñas nuevas; los demás solo para leer las que ya existen
+PASSWORD_HASHERS = [
+    "core.seguridad.Argon2Escuela",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
