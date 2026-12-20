@@ -29,7 +29,7 @@
   --bs-btn-active-color: var(--upn-boton-texto);
   border-width: 2px;
 }
-.btn-acento { @include boton-marca(var(--upn-acento), #{$crema}); }
+.btn-acento { @include boton-marca(var(--upn-acento), #fff); }  // blanco: 5:1 sobre terracota
 
 a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
   color: var(--upn-enlace);

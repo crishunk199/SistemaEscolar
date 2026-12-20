@@ -310,7 +310,8 @@
   function iniciarTablasApilables(raiz = document) {
     $$(".tabla-scroll > table", raiz).forEach((tabla) => {
       const titulos = $$("thead th", tabla).map((th) => th.textContent.trim().replace(/\s+/g, " "));
-      if (titulos.length < 3) return;
+      // el horario semanal no se apila: en el teléfono se desliza de lado como cuadrícula
+      if (titulos.length < 3 || tabla.classList.contains("horario")) return;
       tabla.classList.add("apilable");
       $$("tbody tr", tabla).forEach((tr) => {
         let col = 0;

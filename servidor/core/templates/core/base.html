@@ -19,7 +19,7 @@
 <style>:root { --upn-marca: {{ COLOR_PRIMARIO }}; --upn-acento: {{ COLOR_ACENTO }}; }</style>
 {% block estilos %}{% endblock %}
 </head>
-<body class="{% block clase_body %}{% endblock %}">
+<body class="d-flex flex-column min-vh-100 {% block clase_body %}{% endblock %}">
 {% block cabecera %}
 {% include "core/motivos/cenefa_zigzag.html" with clase="cenefa-zigzag" %}
 <nav class="navbar navbar-expand-xl barra-upn">
@@ -116,7 +116,7 @@
 {% endif %}
 {% endblock %}
 
-<main class="{% block clase_main %}container-lg py-4{% endblock %}">
+<main class="flex-grow-1 w-100 {% block clase_main %}container-lg py-4{% endblock %}">
   {% block contenido %}{% endblock %}
 </main>
 
