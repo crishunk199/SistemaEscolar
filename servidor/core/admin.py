@@ -71,6 +71,8 @@ class CalificacionAdmin(admin.ModelAdmin):
     list_display = ["alumno", "materia", "periodo", "valor", "version", "estado", "capturada_por", "actualizada"]
     list_filter = ["estado", "periodo", "asignacion__grupo", "asignacion__materia"]
     search_fields = ["alumno__matricula", "alumno__usuario__last_name"]
+    # Sin esto cada renglón hace 4 consultas más (alumno, materia, periodo, quién capturó): 428 por página
+    list_select_related = ["alumno__usuario", "asignacion__materia", "periodo__ciclo", "capturada_por"]
 
     # Los cambios pasan por el flujo (revisión / rectificación) para que quede evidencia
     def has_change_permission(self, request, obj=None):
