@@ -17,6 +17,8 @@ def escuela(request):
         "TELEFONO_ESCUELA": settings.TELEFONO_ESCUELA,
         "CORREO_ESCUELA": settings.CORREO_ESCUELA,
         "FOTO_IDENTIDAD": settings.FOTO_IDENTIDAD,
+        "CORREO_PRIVACIDAD": settings.CORREO_PRIVACIDAD,
+        "AVISO_FECHA": settings.AVISO_PRIVACIDAD_FECHA,
         "COLOR_PRIMARIO": _color(settings.COLOR_PRIMARIO, "#5A2C1C"),
         "COLOR_ACENTO": _color(settings.COLOR_ACENTO, "#B4532A"),
     }

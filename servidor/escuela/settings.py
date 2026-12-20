@@ -59,6 +59,9 @@ SIGLAS_ESCUELA = os.environ.get("ESCUELA_SIGLAS", "UPN")
 DIRECCION_ESCUELA = os.environ.get("ESCUELA_DIRECCION", "")
 TELEFONO_ESCUELA = os.environ.get("ESCUELA_TELEFONO", "")
 CORREO_ESCUELA = os.environ.get("ESCUELA_CORREO", "")
+# Correo del área que atiende solicitudes de datos personales (derechos ARCO); si no se da, se usa ESCUELA_CORREO
+CORREO_PRIVACIDAD = os.environ.get("ESCUELA_CORREO_PRIVACIDAD", "") or CORREO_ESCUELA
+AVISO_PRIVACIDAD_FECHA = os.environ.get("ESCUELA_AVISO_FECHA", "20 de diciembre de 2026")
 # Foto de la sección «Nuestra identidad» (ruta o URL de una foto propia). Vacía: se muestra el motivo del ave.
 FOTO_IDENTIDAD = os.environ.get("ESCUELA_FOTO_IDENTIDAD", "")
 

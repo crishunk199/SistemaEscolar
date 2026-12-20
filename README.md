@@ -263,7 +263,9 @@ python manage.py respaldar          # crea respaldos/escuela_FECHA.sqlite3 y con
 En Windows programa `servidor/respaldar.bat` diario en el **Programador de tareas**; en Linux, con `cron`:
 `0 23 * * * cd /opt/SistemaEscolar/servidor && venv/bin/python manage.py respaldar`.
 Copia además la carpeta `respaldos/` a una USB o a la nube cada semana.
-Para restaurar: detén el servidor y reemplaza `db.sqlite3` por el respaldo.
+Para restaurar: `python manage.py restaurar --lista` y luego `python manage.py restaurar <archivo> --si`
+(comprueba el respaldo y guarda antes la base actual). Si el sistema se cae, sigue
+[`servidor/despliegue/SI_SE_CAE.md`](servidor/despliegue/SI_SE_CAE.md).
 
 ## Seguridad incluida
 - 5 intentos fallidos de contraseña bloquean esa cuenta 15 minutos (web, administración y programa).

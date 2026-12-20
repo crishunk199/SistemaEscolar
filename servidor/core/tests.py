@@ -156,6 +156,27 @@ class PruebasRespaldo(TransactionTestCase):
             malo.write_bytes(b"esto no es una base de datos" * 100)
             with self.assertRaises(CommandError):
                 comprobar(malo)
+            # restaurar un archivo dañado no toca la base actual
+            antes = Calificacion.objects.count()
+            with self.assertRaises(CommandError):
+                call_command("restaurar", str(malo), si=True, carpeta=d, stdout=__import__("io").StringIO())
+            self.assertEqual(Calificacion.objects.count(), antes)
+
+    def test_restaurar_regresa_los_datos_y_guarda_la_base_anterior(self):
+        from django.core.management.base import CommandError
+        salida = __import__("io").StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            call_command("respaldar", carpeta=d, stdout=salida)
+            respaldo = next(Path(d).glob("escuela_*.sqlite3"))
+            cambiadas = lambda: Calificacion.objects.filter(observaciones="ERROR A DESHACER").count()  # noqa: E731
+            Calificacion.objects.update(observaciones="ERROR A DESHACER")
+            self.assertGreater(cambiadas(), 0)
+            with self.assertRaises(CommandError):  # sin --si no cambia nada
+                call_command("restaurar", str(respaldo), carpeta=d, stdout=salida)
+            self.assertGreater(cambiadas(), 0)
+            call_command("restaurar", str(respaldo), si=True, carpeta=d, stdout=salida)
+            self.assertEqual(cambiadas(), 0)
+            self.assertEqual(len(list(Path(d).glob("antes_de_restaurar_*.sqlite3"))), 1)
 
 
 # ====================================================================== flujo de enterado y revisión
@@ -1033,7 +1054,7 @@ class PruebasMatrizAcceso(TestCase):
 
     # ruta -> quién puede abrirla (los demás deben recibir 403, 404 o ir a iniciar sesión)
     PERMITIDOS = {
-        "": TODOS, "entrar/": TODOS, "salud/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
+        "": TODOS, "entrar/": TODOS, "salud/": TODOS, "privacidad/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
         "cambiar-contrasena/": CON_SESION,
         "alumno/": {"26001"}, "alumno/calificaciones/": {"26001"}, "alumno/horario/": {"26001"},
         "alumno/historial/": {"26001"}, "alumno/tramites/": {"26001"}, "alumno/citas/": {"26001"},
@@ -1266,3 +1287,9 @@ class PruebasArchivosInterfaz(TestCase):
                 if not finders.find(ruta):
                     faltan.append(f"{ruta} ({archivo.name})")
         self.assertFalse(faltan, f"Archivos estáticos que no existen: {faltan}")
+
+    def test_aviso_de_privacidad_publico_y_enlazado(self):
+        r = Client().get("/privacidad/")
+        self.assertContains(r, "Aviso de privacidad integral")
+        self.assertContains(r, "ARCO")
+        self.assertContains(Client().get("/entrar/"), 'href="/privacidad/"')
