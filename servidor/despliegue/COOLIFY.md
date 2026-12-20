@@ -66,3 +66,7 @@ unidad de red, usa `python manage.py respaldar --copiar-a /ruta/de/esa/unidad`.
 - **Salud**: la imagen trae un *healthcheck* que consulta `/salud/` cada minuto; si el sistema o la base
   dejan de responder tres veces seguidas, Coolify lo marca como no sano y lo reinicia. Puedes usar la misma
   dirección (`https://tu-dominio/salud/`) en un monitor gratuito como UptimeRobot para que te avise si se cae.
+
+## 8. Si se cae
+Sigue la guía [`SI_SE_CAE.md`](SI_SE_CAE.md): revisar, reiniciar, regresar a la versión anterior o
+restaurar un respaldo con `python manage.py restaurar`.

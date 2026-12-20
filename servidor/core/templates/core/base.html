@@ -127,7 +127,7 @@
     <span class="flor">{% include "core/motivos/flor_sol.html" %}</span>
     <div class="me-auto"><div class="titulo">UPN · Unidad Huejutla</div>
       <div class="small opacity-75">Chililico, Huejutla de Reyes, Hidalgo{% if DIRECCION_ESCUELA %} · {{ DIRECCION_ESCUELA }}{% endif %}</div></div>
-    <div class="small opacity-75">Motivos reconstruidos de la alfarería de Chililico</div>
+    <div class="small opacity-75 text-md-end"><a href="{% url 'privacidad' %}">Aviso de privacidad</a><br>Motivos reconstruidos de la alfarería de Chililico</div>
   </div>
 </footer>
 {% endblock %}

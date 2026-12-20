@@ -160,6 +160,27 @@ class PruebasRespaldo(TransactionTestCase):
             malo.write_bytes(b"esto no es una base de datos" * 100)
             with self.assertRaises(CommandError):
                 comprobar(malo)
+            # restaurar un archivo dañado no toca la base actual
+            antes = Calificacion.objects.count()
+            with self.assertRaises(CommandError):
+                call_command("restaurar", str(malo), si=True, carpeta=d, stdout=__import__("io").StringIO())
+            self.assertEqual(Calificacion.objects.count(), antes)
+
+    def test_restaurar_regresa_los_datos_y_guarda_la_base_anterior(self):
+        from django.core.management.base import CommandError
+        salida = __import__("io").StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            call_command("respaldar", carpeta=d, stdout=salida)
+            respaldo = next(Path(d).glob("escuela_*.sqlite3"))
+            cambiadas = lambda: Calificacion.objects.filter(observaciones="ERROR A DESHACER").count()  # noqa: E731
+            Calificacion.objects.update(observaciones="ERROR A DESHACER")
+            self.assertGreater(cambiadas(), 0)
+            with self.assertRaises(CommandError):  # sin --si no cambia nada
+                call_command("restaurar", str(respaldo), carpeta=d, stdout=salida)
+            self.assertGreater(cambiadas(), 0)
+            call_command("restaurar", str(respaldo), si=True, carpeta=d, stdout=salida)
+            self.assertEqual(cambiadas(), 0)
+            self.assertEqual(len(list(Path(d).glob("antes_de_restaurar_*.sqlite3"))), 1)
 
 
 # ====================================================================== flujo de enterado y revisión
@@ -1039,7 +1060,7 @@ class PruebasMatrizAcceso(TestCase):
 
     # ruta -> quién puede abrirla (los demás deben recibir 403, 404 o ir a iniciar sesión)
     PERMITIDOS = {
-        "": TODOS, "entrar/": TODOS, "salud/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
+        "": TODOS, "entrar/": TODOS, "salud/": TODOS, "privacidad/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
         "cambiar-contrasena/": CON_SESION,
         "alumno/": {"26001"}, "alumno/calificaciones/": {"26001"}, "alumno/horario/": {"26001"},
         "alumno/historial/": {"26001"}, "alumno/tramites/": {"26001"}, "alumno/citas/": {"26001"},
@@ -1254,3 +1275,48 @@ class PruebasContrasenas(TestCase):
         self.assertTrue(u.password.startswith("argon2$"))
         self.assertIsNotNone(authenticate(username="antiguo", password="clave-de-antes-123"))
         self.assertIsNone(authenticate(username="antiguo", password="otra"))
+
+
+# ---------------------------------------------------------------------------
+#  Archivos de la interfaz (paso 2, «más ligero»): que no falte nada al recortar
+# ---------------------------------------------------------------------------
+class PruebasArchivosInterfaz(TestCase):
+    CORE = Path(__file__).resolve().parent
+
+    def _textos(self, *patrones):
+        for patron in patrones:
+            for archivo in self.CORE.rglob(patron):
+                if "static" in archivo.parts or "migrations" in archivo.parts:
+                    continue
+                yield archivo, archivo.read_text(encoding="utf-8")
+
+    def test_iconos_usados_existen(self):
+        """Cada «bi-nombre» de las plantillas o el Python está en el CSS recortado
+        (si falla: cd frontend && python iconos.py && npm run css)."""
+        css = (self.CORE / "static/core/css/app.css").read_text(encoding="utf-8")
+        js = (self.CORE / "static/core/js/app.js").read_text(encoding="utf-8")
+        faltan = set()
+        textos = list(self._textos("*.html", "*.py")) + [(Path("app.js"), js)]
+        for archivo, texto in textos:
+            if archivo.name == "tests.py":
+                continue
+            for nombre in re.findall(r"\bbi-([a-z0-9]+(?:-[a-z0-9]+)*)", texto):
+                if f".bi-{nombre}::before" not in css and f".bi-{nombre}:before" not in css:
+                    faltan.add(f"bi-{nombre} ({archivo.name})")
+        self.assertFalse(faltan, f"Íconos sin recortar: {sorted(faltan)}")
+
+    def test_archivos_estaticos_existen(self):
+        """Cada {% static '...' %} de las plantillas existe (si no, la página da error 500 en producción)."""
+        from django.contrib.staticfiles import finders
+        faltan = []
+        for archivo, texto in self._textos("*.html"):
+            for ruta in re.findall(r"\{%\s*static\s+['\"]([^'\"]+)['\"]", texto):
+                if not finders.find(ruta):
+                    faltan.append(f"{ruta} ({archivo.name})")
+        self.assertFalse(faltan, f"Archivos estáticos que no existen: {faltan}")
+
+    def test_aviso_de_privacidad_publico_y_enlazado(self):
+        r = Client().get("/privacidad/")
+        self.assertContains(r, "Aviso de privacidad integral")
+        self.assertContains(r, "ARCO")
+        self.assertContains(Client().get("/entrar/"), 'href="/privacidad/"')

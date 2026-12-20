@@ -1,0 +1,118 @@
+// ARCHIVO GENERADO por frontend/iconos.py: no editar a mano.
+// 106 íconos de Bootstrap Icons (MIT) que usa el sistema.
+@font-face {
+  font-display: block;
+  font-family: "bootstrap-icons";
+  src: url("../fonts/iconos.woff2") format("woff2");
+}
+.bi::before, [class^="bi-"]::before, [class*=" bi-"]::before {
+  display: inline-block; font-family: "bootstrap-icons" !important; font-style: normal;
+  font-weight: normal !important; font-variant: normal; text-transform: none; line-height: 1;
+  vertical-align: -.125em; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+.bi-archive::before { content: "\f10d"; }
+.bi-arrow-clockwise::before { content: "\f116"; }
+.bi-arrow-down-right::before { content: "\f123"; }
+.bi-arrow-left-right::before { content: "\f12b"; }
+.bi-arrow-repeat::before { content: "\f130"; }
+.bi-arrow-right::before { content: "\f138"; }
+.bi-arrow-up-right::before { content: "\f144"; }
+.bi-arrow-up-right-square::before { content: "\f143"; }
+.bi-bar-chart::before { content: "\f17e"; }
+.bi-bell::before { content: "\f18a"; }
+.bi-box-arrow-right::before { content: "\f1c3"; }
+.bi-box-seam::before { content: "\f1c7"; }
+.bi-calendar-check::before { content: "\f1e2"; }
+.bi-calendar-day::before { content: "\f1e6"; }
+.bi-calendar-event::before { content: "\f1e8"; }
+.bi-calendar-plus::before { content: "\f1ef"; }
+.bi-calendar-range::before { content: "\f1f1"; }
+.bi-calendar-week::before { content: "\f1f3"; }
+.bi-calendar-x::before { content: "\f1f5"; }
+.bi-calendar3::before { content: "\f214"; }
+.bi-chat-quote::before { content: "\f255"; }
+.bi-chat-square-text::before { content: "\f264"; }
+.bi-check-circle-fill::before { content: "\f26a"; }
+.bi-check-lg::before { content: "\f633"; }
+.bi-check2::before { content: "\f272"; }
+.bi-check2-all::before { content: "\f26f"; }
+.bi-check2-circle::before { content: "\f270"; }
+.bi-chevron-right::before { content: "\f285"; }
+.bi-circle::before { content: "\f28a"; }
+.bi-clipboard-check::before { content: "\f28b"; }
+.bi-clipboard-data::before { content: "\f28c"; }
+.bi-clipboard2-check::before { content: "\f725"; }
+.bi-clipboard2-plus::before { content: "\f72e"; }
+.bi-clipboard2-pulse::before { content: "\f730"; }
+.bi-clock::before { content: "\f293"; }
+.bi-clock-history::before { content: "\f292"; }
+.bi-cloud-arrow-up::before { content: "\f297"; }
+.bi-diagram-3::before { content: "\f2ee"; }
+.bi-door-open::before { content: "\f308"; }
+.bi-download::before { content: "\f30a"; }
+.bi-envelope-check::before { content: "\f68c"; }
+.bi-exclamation-circle-fill::before { content: "\f332"; }
+.bi-exclamation-octagon::before { content: "\f337"; }
+.bi-exclamation-triangle::before { content: "\f33b"; }
+.bi-exclamation-triangle-fill::before { content: "\f33a"; }
+.bi-eye::before { content: "\f341"; }
+.bi-eye-slash::before { content: "\f340"; }
+.bi-file-earmark-spreadsheet::before { content: "\f389"; }
+.bi-file-earmark-text::before { content: "\f38b"; }
+.bi-gear::before { content: "\f3e5"; }
+.bi-geo-alt::before { content: "\f3e8"; }
+.bi-graph-up::before { content: "\f3f2"; }
+.bi-grid::before { content: "\f3fc"; }
+.bi-hourglass::before { content: "\f421"; }
+.bi-hourglass-bottom::before { content: "\f41e"; }
+.bi-hourglass-split::before { content: "\f41f"; }
+.bi-house::before { content: "\f425"; }
+.bi-inbox::before { content: "\f42d"; }
+.bi-incognito::before { content: "\f777"; }
+.bi-info-circle::before { content: "\f431"; }
+.bi-info-circle-fill::before { content: "\f430"; }
+.bi-journal-bookmark::before { content: "\f43d"; }
+.bi-journal-check::before { content: "\f43e"; }
+.bi-journal-plus::before { content: "\f442"; }
+.bi-journal-text::before { content: "\f444"; }
+.bi-key::before { content: "\f44f"; }
+.bi-list-check::before { content: "\f473"; }
+.bi-lock::before { content: "\f47b"; }
+.bi-lock-fill::before { content: "\f47a"; }
+.bi-megaphone::before { content: "\f484"; }
+.bi-megaphone-fill::before { content: "\f483"; }
+.bi-moon-stars::before { content: "\f496"; }
+.bi-mortarboard::before { content: "\f6fe"; }
+.bi-patch-check::before { content: "\f4b6"; }
+.bi-pen::before { content: "\f4c8"; }
+.bi-pencil::before { content: "\f4cb"; }
+.bi-people::before { content: "\f4d0"; }
+.bi-person::before { content: "\f4e1"; }
+.bi-person-badge::before { content: "\f4d3"; }
+.bi-person-circle::before { content: "\f4d7"; }
+.bi-person-exclamation::before { content: "\f89c"; }
+.bi-person-gear::before { content: "\f8a7"; }
+.bi-person-hearts::before { content: "\f77b"; }
+.bi-person-lock::before { content: "\f8a8"; }
+.bi-person-plus::before { content: "\f4dd"; }
+.bi-plus-circle::before { content: "\f4fa"; }
+.bi-plus-lg::before { content: "\f64d"; }
+.bi-printer::before { content: "\f501"; }
+.bi-search::before { content: "\f52a"; }
+.bi-send::before { content: "\f6c0"; }
+.bi-shield-check::before { content: "\f52f"; }
+.bi-shield-exclamation::before { content: "\f530"; }
+.bi-shield-lock::before { content: "\f538"; }
+.bi-sliders::before { content: "\f56b"; }
+.bi-speedometer2::before { content: "\f580"; }
+.bi-star-fill::before { content: "\f586"; }
+.bi-sun::before { content: "\f5a2"; }
+.bi-table::before { content: "\f5aa"; }
+.bi-three-dots::before { content: "\f5d4"; }
+.bi-tools::before { content: "\f5db"; }
+.bi-trash::before { content: "\f5de"; }
+.bi-ui-checks::before { content: "\f5f9"; }
+.bi-unlock::before { content: "\f600"; }
+.bi-upload::before { content: "\f603"; }
+.bi-x-circle::before { content: "\f623"; }
+.bi-x-lg::before { content: "\f659"; }

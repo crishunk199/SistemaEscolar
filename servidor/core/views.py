@@ -25,6 +25,11 @@ from .servicios import (
 User = get_user_model()
 
 
+def privacidad(request):
+    """Aviso de privacidad integral: público, sin sesión."""
+    return render(request, "core/privacidad.html")
+
+
 def salud(request):
     """Para Coolify y monitores externos: 200 si el sistema y la base responden, 503 si no. No revela datos."""
     from django.db import connection
