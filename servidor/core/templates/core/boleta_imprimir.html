@@ -6,7 +6,7 @@
   .hoja { page-break-after: always; padding: 1rem 0; max-width: 18.6cm; margin: 0 auto; }
   .hoja:last-child { page-break-after: auto; }
   .encabezado { display:flex; align-items:center; gap:1rem; border-bottom:3px solid #005cab; box-shadow:0 2px 0 #b5452b; padding-bottom:.5rem; margin-bottom:1rem; }
-  .encabezado .titulos { flex:1; text-align:center; } .encabezado img { height:2.2cm; }
+  .encabezado .titulos { flex:1; text-align:center; }
   .encabezado h1 { margin:0; font-size:15pt; } .encabezado p { margin:.2rem 0 0; font-size:10pt; color:#444; }
   .datos { display:flex; flex-wrap:wrap; gap:.3rem 2rem; margin-bottom:1rem; font-size:10.5pt; }
   table { width:100%; border-collapse:collapse; }
@@ -30,7 +30,7 @@
 <div class="no-imprimir"><button type="button" id="btn-imprimir" style="padding:.6rem 1.2rem;font-size:1rem">Imprimir (tamaño carta)</button></div>
 {% for alumno, b in boletas %}
 <div class="hoja">
-  <div class="encabezado"><img src="{% static 'core/img/logo-upn.svg' %}" alt="UPN"><div class="titulos"><h1>{{ NOMBRE_ESCUELA }}</h1><p>Boleta de calificaciones · Ciclo escolar {{ alumno.grupo.ciclo }}</p></div></div>
+  <div class="encabezado"><div class="titulos"><h1>{{ NOMBRE_ESCUELA }}</h1><p>Boleta de calificaciones · Ciclo escolar {{ alumno.grupo.ciclo }}</p></div></div>
   <div class="datos">
     <span><strong>Alumno:</strong> {{ alumno.nombre_completo }}</span>
     <span><strong>Matrícula:</strong> {{ alumno.matricula }}</span>

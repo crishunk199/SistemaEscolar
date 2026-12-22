@@ -5,13 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#FFFFFF">
 <title>Portal académico · {{ NOMBRE_ESCUELA }}</title>
-<link rel="icon" type="image/svg+xml" href="{% static 'core/img/isotipo-upn.svg' %}">
+<link rel="icon" type="image/svg+xml" href="{% static 'core/img/icono.svg' %}">
 <link rel="stylesheet" href="{% static 'core/css/fuentes.css' %}">
 <style>
 body{margin:0;font-family:'Nunito Sans',system-ui,sans-serif;color:#4A2418;background:#FFFBF5}
 a{color:#4A2418}a:hover{color:#000}
-.portal-logo .logo-upn{display:block;width:100%;height:100%}
-.portal-logo .logo-simbolo{fill:#005cab}.portal-logo .logo-texto{fill:#000}
 .motivo{display:block;width:100%;height:auto}
 html{scroll-behavior:smooth}
 #acceso{scroll-margin-top:24px}
@@ -24,7 +22,6 @@ input:focus,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3
 @media (max-width:960px){
   .pc{position:sticky;top:0;z-index:50}
   .pc-fila{padding:10px 16px!important;flex-wrap:wrap!important;gap:0!important}
-  .pc-logo{height:52px!important;width:60px!important}
   .pc-titulo{font-size:22px!important}
   .pc-lugar{font-size:14px!important}
   .pc-marca{gap:10px!important;flex:1}
@@ -52,7 +49,6 @@ h2{overflow-wrap:break-word}
 <header class="pc" style="background: #FFFFFF; border-bottom: 1px solid #E7D8C6">
 <div class="pc-fila" style="max-width: 1240px; margin: 0 auto; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px 32px">
 <a href="#inicio" class="pc-marca" style="display: flex; align-items: center; gap: 14px; text-decoration: none; min-width: 0">
-<span class="portal-logo pc-logo" style="display:block;height:76px;width:90px;flex:none">{% include "core/_logo_upn.html" %}</span>
 <span style="display: flex; flex-direction: column; gap: 2px; line-height: 1.1; min-width: 0">
 <span class="pc-titulo" style="font-family: 'Montserrat', system-ui, sans-serif; font-weight: 800; font-size: 32px; color: #4A2418">Unidad Huejutla</span>
 <span class="pc-lugar" style="font-size: 18px; font-weight: 500; color: #5B3A2C">Chililico, Huejutla, Hidalgo</span>

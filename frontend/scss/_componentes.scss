@@ -55,7 +55,6 @@ a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
   background: var(--upn-cabecera);
   color: var(--upn-cabecera-texto);
   .navbar-brand { display: flex; align-items: center; gap: .8rem; min-width: 0; color: var(--upn-cabecera-texto); }
-  .navbar-brand .logo-upn { width: 54px; flex: none; }
   .navbar-brand .titulo { font-family: $headings-font-family; font-weight: 800; font-size: 1.35rem; line-height: 1.1; }
   .navbar-brand .lugar { font-size: .85rem; color: var(--bs-secondary-color); }
   .navbar-brand .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -64,10 +63,6 @@ a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
     &.active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; } }
   .navbar-toggler { color: var(--upn-cabecera-texto); border: 2px solid currentColor; }
 }
-.logo-upn, .isotipo-upn { display: block; width: 100%; height: auto; }
-.logo-upn .logo-simbolo, .isotipo-upn .logo-simbolo { fill: #{$upn-azul}; }
-.logo-upn .logo-texto { fill: #000; }
-[data-bs-theme="dark"] { .logo-upn .logo-simbolo, .logo-upn .logo-texto { fill: #{$crema}; } }
 
 .sello {
   flex: none; width: 32px; height: 32px; border-radius: 50%;
@@ -175,7 +170,6 @@ kbd { background: var(--upn-marca); color: #{$crema}; }
     .dropdown-item { padding: .7rem .25rem; color: var(--upn-cabecera-texto); }
   }
   @media (max-width: 400px) {
-    .navbar-brand .logo-upn { width: 44px; }
     .navbar-brand .titulo { font-size: 1.1rem; }
     .btn-tema { width: 40px; height: 40px; }
   }
