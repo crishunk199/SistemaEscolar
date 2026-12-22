@@ -18,7 +18,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .models import CicloEscolar, Periodo, TokenAPI
 from .roles import es_root
 from .servicios import (
-    ErrorCaptura, acceso_bloqueado, asignaciones_de, guardar_calificaciones, limpiar_fallos, lista_captura,
+    ErrorCaptura, acceso_bloqueado, asignaciones_de, entero, guardar_calificaciones, limpiar_fallos, lista_captura,
     registrar_fallo,
 )
 
@@ -149,8 +149,17 @@ def calificaciones(request, asignacion_id, periodo_id):
         datos = _json(request)
         if datos is None or not isinstance(datos.get("calificaciones"), list):
             return _error("Formato inválido: se esperaba una lista 'calificaciones'")
+        capturado_en = None
+        if datos.get("capturado_en") is not None:
+            # captura que el programa guardó sin internet: segundos desde 1970 (UTC)
+            try:
+                from datetime import datetime, timezone as tz
+                capturado_en = datetime.fromtimestamp(float(datos["capturado_en"]), tz=tz.utc)
+            except (TypeError, ValueError, OverflowError, OSError):
+                return _error("Fecha de captura inválida")
         try:
-            n, errores = guardar_calificaciones(request.user, asignacion, periodo, datos["calificaciones"])
+            n, errores = guardar_calificaciones(request.user, asignacion, periodo, datos["calificaciones"],
+                                                capturado_en=capturado_en)
         except ErrorCaptura as e:
             return _error(str(e), 403)
         return JsonResponse({"ok": True, "guardadas": n, "errores": errores})
@@ -170,7 +179,7 @@ def excel_plantilla(request, periodo_id):
         return _error("Periodo no encontrado", 404)
     asignaciones = asignaciones_de(request.user).filter(grupo__ciclo=periodo.ciclo)
     if request.GET.get("asignacion"):
-        asignaciones = asignaciones.filter(pk=request.GET["asignacion"])
+        asignaciones = asignaciones.filter(pk=entero(request.GET["asignacion"]))
     if not asignaciones:
         return _error("No tienes materias en ese periodo", 404)
     resp = HttpResponse(excel.plantilla(request.user, periodo, list(asignaciones)),

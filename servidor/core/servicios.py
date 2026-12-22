@@ -2,6 +2,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.utils import timezone
 
 from .models import Alumno, Asignacion, Calificacion, HistorialCalificacion, Periodo
 
@@ -13,6 +14,14 @@ class ErrorCaptura(Exception):
 # ---------------------------------------------------------------- límite de intentos de acceso
 
 _INICIO_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def entero(valor):
+    """Número de un parámetro de la URL o formulario; None si viene vacío o no es número (evita errores 500)."""
+    try:
+        return int(str(valor).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 def celda_csv(valor):
@@ -152,10 +161,14 @@ def _a_decimal(valor):
     return d.quantize(Decimal("0.1"))
 
 
-def guardar_calificaciones(user, asignacion, periodo, renglones):
+def guardar_calificaciones(user, asignacion, periodo, renglones, capturado_en=None):
     """
     renglones: lista de dicts {alumno_id, valor, faltas?, observaciones?}.
     Un valor vacío borra la calificación. Devuelve (guardadas, errores).
+
+    capturado_en: cuándo se hizo la captura, si llega tarde (el programa de maestros la guardó sin internet).
+    Si la calificación cambió en el sistema DESPUÉS de esa hora, no se sobrescribe con el valor viejo:
+    se devuelve como error para que el docente decida.
     """
     if asignacion not in asignaciones_de(user):
         raise ErrorCaptura("No tienes permiso para capturar en esta materia y grupo")
@@ -175,6 +188,16 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
     ids_validos = set(
         Alumno.objects.filter(grupo=asignacion.grupo, activo=True).values_list("id", flat=True)
     )
+    cambios_posteriores = {}
+    if capturado_en is not None:
+        from django.db.models import Max
+        cambios_posteriores = {
+            fila["calificacion__alumno_id"]: fila["ultimo"]
+            for fila in HistorialCalificacion.objects.filter(
+                calificacion__asignacion=asignacion, calificacion__periodo=periodo)
+            .values("calificacion__alumno_id").annotate(ultimo=Max("creado"))
+            if fila["ultimo"] > capturado_en
+        }
     guardadas, errores = 0, []
     with transaction.atomic():
         for r in renglones:
@@ -221,6 +244,20 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
                     msg = "Ya está publicada: para corregirla pide una prórroga a control escolar"
                 errores.append({"alumno_id": alumno_id, "error": msg})
                 continue
+            if alumno_id in cambios_posteriores:
+                actual = Calificacion.objects.filter(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo).first()
+                try:
+                    igual = (actual is not None and valor != "" and _a_decimal(valor) == actual.valor
+                             and int(r.get("faltas") or 0) == actual.faltas)
+                except (ErrorCaptura, ValueError):
+                    igual = False
+                if not igual:
+                    hora = timezone.localtime(cambios_posteriores[alumno_id]).strftime("%d/%m %H:%M")
+                    ahora_vale = f"vale {actual.valor}" if actual else "se borró"
+                    errores.append({"alumno_id": alumno_id, "conflicto": True, "error":
+                                    f"Se cambió en el sistema el {hora}, después de esta captura sin internet "
+                                    f"(ahora {ahora_vale}). No se sobrescribió: revísala y captúrala de nuevo si hace falta."})
+                continue
             if valor == "":
                 # solo llega aquí si nunca se publicó; su historial de captura se borra con ella
                 borrar = Calificacion.objects.filter(alumno_id=alumno_id, asignacion=asignacion, periodo=periodo)
@@ -252,20 +289,22 @@ def guardar_calificaciones(user, asignacion, periodo, renglones):
     return guardadas, errores
 
 
-def boleta(alumno, solo_publicadas=True):
-    """Tabla materia × periodo con promedios, para el portal y la boleta impresa."""
-    grupo = alumno.grupo
-    if not grupo:
-        return {"periodos": [], "materias": [], "promedio_general": None}
+def _periodos_boleta(grupo, solo_publicadas):
     periodos = list(Periodo.objects.filter(ciclo=grupo.ciclo))
-    if solo_publicadas:
-        periodos = [p for p in periodos if p.publicado]
-    qs = Calificacion.objects.filter(alumno=alumno, periodo__in=periodos)
+    return [p for p in periodos if p.publicado] if solo_publicadas else periodos
+
+
+def _calificaciones_boleta(solo_publicadas, periodos, **filtro):
+    qs = Calificacion.objects.filter(periodo__in=periodos, **filtro)
     if solo_publicadas:
         qs = qs.exclude(estado=Calificacion.CAPTURADA)  # lo capturado después de publicar espera nueva publicación
-    califs = {(c.asignacion_id, c.periodo_id): c for c in qs}
+    return qs
+
+
+def _armar_boleta(periodos, asignaciones, califs):
+    """califs: {(asignacion_id, periodo_id): Calificacion} de UN alumno."""
     materias, promedios = [], []
-    for asig in Asignacion.objects.filter(grupo=grupo).select_related("materia", "maestro__usuario"):
+    for asig in asignaciones:
         celdas, valores, faltas = [], [], 0
         for p in periodos:
             c = califs.get((asig.id, p.id))
@@ -285,3 +324,28 @@ def boleta(alumno, solo_publicadas=True):
         })
     general = (sum(promedios) / len(promedios)).quantize(Decimal("0.1")) if promedios else None
     return {"periodos": periodos, "materias": materias, "promedio_general": general}
+
+
+def _asignaciones_boleta(grupo):
+    return list(Asignacion.objects.filter(grupo=grupo).select_related("materia", "maestro__usuario"))
+
+
+def boleta(alumno, solo_publicadas=True):
+    """Tabla materia × periodo con promedios, para el portal y la boleta impresa."""
+    grupo = alumno.grupo
+    if not grupo:
+        return {"periodos": [], "materias": [], "promedio_general": None}
+    periodos = _periodos_boleta(grupo, solo_publicadas)
+    califs = {(c.asignacion_id, c.periodo_id): c
+              for c in _calificaciones_boleta(solo_publicadas, periodos, alumno=alumno)}
+    return _armar_boleta(periodos, _asignaciones_boleta(grupo), califs)
+
+
+def boletas_de_grupo(grupo, alumnos, solo_publicadas=True):
+    """Las boletas de todo un grupo con 3 consultas en total (antes eran 3 por alumno)."""
+    periodos = _periodos_boleta(grupo, solo_publicadas)
+    asignaciones = _asignaciones_boleta(grupo)
+    por_alumno = {}
+    for c in _calificaciones_boleta(solo_publicadas, periodos, alumno__in=alumnos):
+        por_alumno.setdefault(c.alumno_id, {})[(c.asignacion_id, c.periodo_id)] = c
+    return [(a, _armar_boleta(periodos, asignaciones, por_alumno.get(a.id, {}))) for a in alumnos]

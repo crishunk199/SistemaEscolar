@@ -15,7 +15,7 @@ from .models import (
     Tutoria,
 )
 from .roles import puede, requiere
-from .servicios import EscritorCSV
+from .servicios import EscritorCSV, entero
 
 
 def _hora(texto):
@@ -62,12 +62,12 @@ def horario_clases(request):
     seleccion, titulo, clases = None, "", []
     if vista == "docente":
         opciones = Maestro.objects.filter(asignaciones__grupo__ciclo=ciclo).distinct().select_related("usuario")
-        seleccion = opciones.filter(pk=request.GET.get("id")).first() or opciones.first()
+        seleccion = opciones.filter(pk=entero(request.GET.get("id"))).first() or opciones.first()
         clases = base.filter(asignacion__maestro=seleccion) if seleccion else []
         titulo = str(seleccion or "")
     elif vista == "aula":
         opciones = Aula.objects.filter(activo=True)
-        seleccion = opciones.filter(pk=request.GET.get("id")).first() or opciones.first()
+        seleccion = opciones.filter(pk=entero(request.GET.get("id"))).first() or opciones.first()
         clases = base.filter(aula=seleccion) if seleccion else []
         titulo = str(seleccion or "")
     else:
@@ -140,7 +140,7 @@ def inventario(request):
         if request.GET.get(campo):
             qs = qs.filter(**{campo: request.GET[campo]})
     if request.GET.get("aula"):
-        qs = qs.filter(aula_id=request.GET["aula"]) if request.GET["aula"] != "0" else qs.filter(aula__isnull=True)
+        qs = qs.filter(aula_id=entero(request.GET["aula"])) if request.GET["aula"] != "0" else qs.filter(aula__isnull=True)
     if request.GET.get("estado") != Bien.BAJA:
         qs = qs.exclude(estado=Bien.BAJA) if not request.GET.get("bajas") else qs
     if request.GET.get("exportar") == "1":

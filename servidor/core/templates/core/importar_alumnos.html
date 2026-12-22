@@ -12,7 +12,7 @@
   <p class="sutil">Obligatorias: matricula, nombre, apellidos, grado, grupo. Si dejas vacía la contraseña se genera una al azar.
   Si la matrícula ya existe, se actualizan sus datos y su grupo (sirve para el cambio de ciclo). Los grupos se crean solos en el ciclo {{ ciclo|default:"activo" }}.</p>
   <form method="post" enctype="multipart/form-data">{% csrf_token %}
-    <label>Archivo CSV</label><input type="file" name="archivo" accept=".csv" required>
+    <label for="ia-archivo">Archivo CSV</label><input id="ia-archivo" type="file" name="archivo" accept=".csv" required>
     <p><button type="submit">Importar</button></p>
   </form>
 </div>

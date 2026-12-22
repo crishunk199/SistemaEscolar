@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F2E6D0">
+<meta name="theme-color" content="#FFFFFF">
 <title>{% block titulo %}{{ NOMBRE_ESCUELA }}{% endblock %}</title>
 <script nonce="{{ CSP_NONCE }}">
   // Tema antes de pintar (evita el parpadeo): lo guardado o la preferencia del dispositivo
@@ -14,18 +14,17 @@
     document.documentElement.dataset.bsTheme = t;
   })();
 </script>
-<link rel="icon" type="image/svg+xml" href="{% static 'core/img/isotipo-upn.svg' %}">
+<link rel="icon" type="image/svg+xml" href="{% static 'core/img/icono.svg' %}">
 <link rel="stylesheet" href="{% static 'core/css/app.css' %}">
 <style>:root { --upn-marca: {{ COLOR_PRIMARIO }}; --upn-acento: {{ COLOR_ACENTO }}; }</style>
 {% block estilos %}{% endblock %}
 </head>
-<body class="{% block clase_body %}{% endblock %}">
+<body class="d-flex flex-column min-vh-100 {% block clase_body %}{% endblock %}">
 {% block cabecera %}
 {% include "core/motivos/cenefa_zigzag.html" with clase="cenefa-zigzag" %}
 <nav class="navbar navbar-expand-xl barra-upn">
   <div class="container-lg">
-    <a class="navbar-brand" href="{% url 'inicio' %}">{% include "core/_logo_upn.html" %}
-      <span class="d-flex flex-column min-w-0"><span class="titulo nombre">Unidad Huejutla</span><span class="lugar nombre d-none d-sm-block">Chililico, Huejutla, Hidalgo</span></span></a>
+    <a class="navbar-brand" href="{% url 'inicio' %}"><span class="d-flex flex-column min-w-0"><span class="titulo nombre">Unidad Huejutla</span><span class="lugar nombre d-none d-sm-block">Chililico, Huejutla, Hidalgo</span></span></a>
     <div class="controles d-flex align-items-center gap-2 order-xl-last">
       <button type="button" class="btn-tema" data-accion="tema" aria-label="Cambiar modo claro u oscuro" data-bs-toggle="tooltip" data-bs-title="Modo claro / oscuro">
         <i class="bi bi-moon-stars"></i><i class="bi bi-sun"></i>
@@ -116,7 +115,7 @@
 {% endif %}
 {% endblock %}
 
-<main class="{% block clase_main %}container-lg py-4{% endblock %}">
+<main class="flex-grow-1 w-100 {% block clase_main %}container-lg py-4{% endblock %}">
   {% block contenido %}{% endblock %}
 </main>
 
@@ -127,7 +126,7 @@
     <span class="flor">{% include "core/motivos/flor_sol.html" %}</span>
     <div class="me-auto"><div class="titulo">UPN · Unidad Huejutla</div>
       <div class="small opacity-75">Chililico, Huejutla de Reyes, Hidalgo{% if DIRECCION_ESCUELA %} · {{ DIRECCION_ESCUELA }}{% endif %}</div></div>
-    <div class="small opacity-75">Motivos reconstruidos de la alfarería de Chililico</div>
+    <div class="small opacity-75 text-md-end"><a href="{% url 'privacidad' %}">Aviso de privacidad</a><br>Motivos reconstruidos de la alfarería de Chililico</div>
   </div>
 </footer>
 {% endblock %}

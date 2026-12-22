@@ -6,12 +6,12 @@
 <div class="col-lg-5"><div class="tarjeta">
   <h2 style="margin-top:0">Nuevo maestro</h2>
   <form method="post">{% csrf_token %}
-    <label>Usuario</label><input type="text" name="usuario" required placeholder="ej. jperez">
-    <label>Nombre(s)</label><input type="text" name="nombre" required>
-    <label>Apellidos</label><input type="text" name="apellidos">
-    <label>Correo <span class="sutil">(para avisos de revisión)</span></label><input type="text" name="correo">
-    <label>Teléfono</label><input type="text" name="telefono">
-    <label>Contraseña <span class="sutil">(vacía = se genera)</span></label><input type="text" name="contrasena">
+    <label for="nm-usuario">Usuario</label><input id="nm-usuario" type="text" name="usuario" required placeholder="ej. jperez">
+    <label for="nm-nombre">Nombre(s)</label><input id="nm-nombre" type="text" name="nombre" required>
+    <label for="nm-apellidos">Apellidos</label><input id="nm-apellidos" type="text" name="apellidos">
+    <label for="nm-correo">Correo <span class="sutil">(para avisos de revisión)</span></label><input id="nm-correo" type="text" name="correo">
+    <label for="nm-telefono">Teléfono</label><input id="nm-telefono" type="text" name="telefono">
+    <label for="nm-contrasena">Contraseña <span class="sutil">(vacía = se genera)</span></label><input id="nm-contrasena" type="text" name="contrasena">
     <p><button type="submit">Crear</button></p>
   </form>
 </div></div>

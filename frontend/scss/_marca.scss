@@ -1,11 +1,11 @@
 // ============================================================
 //  Tokens de marca en variables CSS. ESCUELA_COLOR_PRIMARIO y
 //  ESCUELA_COLOR_ACENTO los sobreescriben sin recompilar.
-//  Modo claro = el portal; modo oscuro = sus secciones de barro.
+//  Modo claro = «Barro claro» (fondo blanco); modo oscuro = las secciones de barro.
 // ============================================================
 :root {
-  --upn-marca: #{$barro};
-  --upn-acento: #{$barro-rojizo};
+  --upn-marca: #{$dia-marca};
+  --upn-acento: #{$dia-acento};
   --upn-crema: #{$crema};
 }
 
@@ -15,21 +15,25 @@
 
 :root, [data-bs-theme="light"] {
   --upn-boton: var(--upn-marca);
-  --upn-boton-texto: #{$crema};
+  --upn-boton-texto: #fff;
   --upn-enlace: var(--upn-marca);
-  --upn-cabecera: #{$crema};
+  --upn-cabecera: #{$dia-papel};
   --upn-cabecera-texto: var(--upn-marca);
-  --upn-suave: #{$crema};
-  --upn-papel: #{$papel};
-  --upn-borde-fuerte: var(--upn-marca);
-  --motivo-fondo: #{$papel};
-  --bs-body-bg: #{$crema};
-  --bs-body-color: #{$barro};
-  --bs-emphasis-color: #{$barro-tierra};
-  --bs-secondary-color: #{$cafe-texto};
-  --bs-tertiary-bg: #{$papel};
-  --bs-border-color: #{$arena};
-  --bs-card-bg: #{$papel};
+  --upn-suave: #{$dia-suave};
+  --upn-papel: #{$dia-papel};
+  --upn-borde-fuerte: #{$dia-borde};
+  --motivo-fondo: #{$dia-papel};
+  --bs-body-bg: #{$dia-fondo};
+  --bs-body-color: #{$dia-tinta};
+  --bs-emphasis-color: #{$dia-tinta};
+  --bs-secondary-color: #{$dia-sec};
+  --bs-tertiary-bg: #{$dia-suave};
+  --bs-border-color: #{$dia-borde};
+  --bs-card-bg: #{$dia-papel};
+  --bs-heading-color: #{$dia-tinta};
+  .card { --bs-card-border-color: #{$dia-borde}; box-shadow: 0 1px 3px rgba(58, 33, 24, .06); }
+  .table { --bs-table-bg: #{$dia-papel}; --bs-table-color: #{$dia-tinta}; --bs-table-border-color: #{$dia-borde}; }
+  .barra-upn { border-bottom: 1px solid #{$dia-borde}; }
 }
 
 [data-bs-theme="dark"] {
@@ -51,8 +55,22 @@
   --bs-card-bg: #{$barro-tierra};
   --bs-heading-color: #{$crema};
   --bs-link-color-rgb: 242, 230, 208;
+  .card { --bs-card-border-color: #{$barro}; box-shadow: none; }
+  .barra-upn { border-bottom: 0; }
   .card, .modal-content, .toast, .dropdown-menu { --bs-card-bg: #{$barro-tierra}; --bs-modal-bg: #{$barro-tierra}; --bs-toast-bg: #{$barro-tierra}; --bs-dropdown-bg: #{$barro-tierra}; }
   .table { --bs-table-bg: #{$barro-tierra}; --bs-table-color: #{$crema}; }
   .form-control, .form-select { background-color: #{$barro}; color: #{$crema}; border-color: #{mezcla($crema, 45%, $barro)}; }
   .form-control::placeholder { color: #{mezcla($crema, 55%, $barro)}; }
+  // contraste AA sobre el fondo de barro (rojo y café oscuros no se leían)
+  --upn-rojo-noche: #F29A82;
+  .text-danger, .reprobada, .valor.reprobada, .btn-link.text-danger { color: var(--upn-rojo-noche) !important; }
+  .btn-link { --bs-btn-color: #{$crema}; --bs-btn-hover-color: #fff; }
+  .btn-outline-danger {
+    --bs-btn-color: var(--upn-rojo-noche); --bs-btn-border-color: var(--upn-rojo-noche);
+    --bs-btn-hover-bg: var(--upn-rojo-noche); --bs-btn-hover-border-color: var(--upn-rojo-noche); --bs-btn-hover-color: #{$barro};
+  }
+  .btn-outline-secondary {
+    --bs-btn-color: #D9C7AC; --bs-btn-border-color: #D9C7AC;
+    --bs-btn-hover-bg: #D9C7AC; --bs-btn-hover-border-color: #D9C7AC; --bs-btn-hover-color: #{$barro};
+  }
 }

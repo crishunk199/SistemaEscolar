@@ -95,7 +95,7 @@ Para que sea accesible desde internet instala `cloudflared` **en esa misma PC** 
 Esa PC debe quedarse encendida.
 
 **Apariencia:** modo claro y oscuro (botón luna/sol; respeta la preferencia del teléfono o PC y se recuerda).
-**Diseño:** sigue el lienzo *Portal UPN Huejutla · Chililico*: café del engobe `#4A2418`, crema `#F2E6D0`,
+**Diseño:** sigue el lienzo *Portal UPN Huejutla · Chililico*: café del engobe `#4A2418`, crema `#F2E6D0` (modo de noche); de día, «Barro claro»: fondo `#FFFBF5`, tarjetas blancas, café `#5A2C1C` y terracota `#B4532A`,
 papel `#FBF6EC`, Montserrat (títulos) y Nunito Sans (texto), botones de píldora, tarjetas con borde de 2 px y las
 cenefas (zigzag del jarro, festón del borde, guía del plato). Los motivos (flor-sol, flor de abanico con espiral,
 ave con abanico, hoja de pluma, margarita del plato, abanico de la copa) se copiaron tal cual del lienzo en
@@ -224,6 +224,7 @@ frontend/
   scss/_marca.scss       variables CSS de marca y modo oscuro (cambiables sin recompilar)
   scss/_componentes.scss botones, barra, etiquetas de estado, captura (mixins, @each, anidación)
   scss/_compat.scss      clases de las plantillas anteriores heredando de Bootstrap con @extend
+  scss/_iconos.scss      solo los íconos usados (lo genera iconos.py, no se edita a mano)
   scss/fuentes.scss      Montserrat y Nunito Sans servidas desde el propio sistema
   js/app.js              interactividad (ver abajo)
 ```
@@ -237,6 +238,14 @@ npm install        # una vez (Bootstrap 5.3, Bootstrap Icons, Sass)
 npm run build      # compila scss/app.scss -> static/core/css/app.css y copia los JS
 npm run watch      # recompila solo mientras editas
 ```
+
+**Íconos:** para que el sistema sea ligero solo se incluyen los íconos de Bootstrap Icons que se usan
+(unos 100 de 2 000; la fuente pesa 8 KB en lugar de 134 KB). Si usas un ícono nuevo (`bi-algo`), corre
+una vez `pip install fonttools brotli` y luego `python iconos.py && npm run css` dentro de `frontend`.
+La prueba `test_iconos_usados_existen` avisa si se olvidó.
+
+**Dibujos del portal:** son archivos `.svg` en `static/core/img/portal/` (el navegador los guarda en caché);
+los motivos que cambian de color con el tema siguen dentro de las plantillas en `templates/core/motivos/`.
 
 **Qué hace `app.js`:** modo claro/oscuro recordado · avisos flotantes (toasts) · validación de formularios
 sin enviar · botón "Enviando…" que evita doble envío · ver/ocultar contraseña · campos que aparecen según
@@ -254,7 +263,9 @@ python manage.py respaldar          # crea respaldos/escuela_FECHA.sqlite3 y con
 En Windows programa `servidor/respaldar.bat` diario en el **Programador de tareas**; en Linux, con `cron`:
 `0 23 * * * cd /opt/SistemaEscolar/servidor && venv/bin/python manage.py respaldar`.
 Copia además la carpeta `respaldos/` a una USB o a la nube cada semana.
-Para restaurar: detén el servidor y reemplaza `db.sqlite3` por el respaldo.
+Para restaurar: `python manage.py restaurar --lista` y luego `python manage.py restaurar <archivo> --si`
+(comprueba el respaldo y guarda antes la base actual). Si el sistema se cae, sigue
+[`servidor/despliegue/SI_SE_CAE.md`](servidor/despliegue/SI_SE_CAE.md).
 
 ## Seguridad incluida
 - 5 intentos fallidos de contraseña bloquean esa cuenta 15 minutos (web, administración y programa).

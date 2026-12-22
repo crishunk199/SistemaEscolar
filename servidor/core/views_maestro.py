@@ -11,7 +11,7 @@ from . import citas as servicio_citas
 from . import excel
 from .models import Alumno, Asignacion, Cita, CicloEscolar, HorarioAtencion, Periodo, SolicitudRevision
 from .roles import es_root
-from .servicios import asignaciones_de
+from .servicios import asignaciones_de, entero
 
 SESION_EXCEL = "excel_vista_previa"
 
@@ -68,7 +68,7 @@ def excel_plantilla(request, periodo_id):
     periodo = get_object_or_404(Periodo, pk=periodo_id)
     asignaciones = asignaciones_de(request.user).filter(grupo__ciclo=periodo.ciclo)
     if request.GET.get("asignacion"):
-        asignaciones = asignaciones.filter(pk=request.GET["asignacion"])
+        asignaciones = asignaciones.filter(pk=entero(request.GET["asignacion"]))
         if not asignaciones:
             raise Http404
     datos = excel.plantilla(request.user, periodo, list(asignaciones))
@@ -90,9 +90,9 @@ def excel_subir(request):
     asignacion = periodo = None
     if request.GET.get("asignacion") or request.POST.get("asignacion"):
         asignacion = asignaciones_de(request.user).filter(
-            pk=request.GET.get("asignacion") or request.POST.get("asignacion")).first()
+            pk=entero(request.GET.get("asignacion") or request.POST.get("asignacion"))).first()
     if request.GET.get("periodo") or request.POST.get("periodo"):
-        periodo = periodos.filter(pk=request.GET.get("periodo") or request.POST.get("periodo")).first()
+        periodo = periodos.filter(pk=entero(request.GET.get("periodo") or request.POST.get("periodo"))).first()
 
     if request.method == "POST" and request.POST.get("accion") == "aplicar":
         guardado = request.session.pop(SESION_EXCEL, None)

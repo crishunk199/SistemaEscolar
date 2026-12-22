@@ -123,10 +123,60 @@ class PruebasRevision(TestCase):
         self.assertLess(len(r.redirect_chain), 4)
         self.assertEqual(r.status_code, 200)
 
+
+# ====================================================================== respaldos
+from django.test import TransactionTestCase  # noqa: E402
+
+
+class PruebasRespaldo(TransactionTestCase):
+    """Sin transacción alrededor, igual que en el servidor real (SQLite no copia una base a media transacción)."""
+
+    def setUp(self):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=__import__("io").StringIO())
+
     def test_respaldo(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as externa:
+            call_command("respaldar", carpeta=d, copiar_a=externa, verbosity=0, stdout=__import__("io").StringIO())
+            respaldos = list(Path(d).glob("escuela_*.sqlite3"))
+            self.assertEqual(len(respaldos), 1)
+            # el respaldo trae los datos reales, no un archivo vacío
+            con = sqlite3.connect(respaldos[0])
+            total = con.execute("SELECT COUNT(*) FROM core_calificacion").fetchone()[0]
+            con.close()
+            self.assertEqual(total, Calificacion.objects.count())
+            self.assertGreater(total, 0)
+            self.assertEqual(len(list(Path(externa).glob("escuela_*.sqlite3"))), 1)
+
+    def test_respaldo_danado_se_detecta(self):
+        from django.core.management.base import CommandError
+        from .management.commands.respaldar import comprobar
         with tempfile.TemporaryDirectory() as d:
-            call_command("respaldar", carpeta=d, verbosity=0, stdout=__import__("io").StringIO())
-            self.assertEqual(len(list(Path(d).glob("escuela_*.sqlite3"))), 1)
+            malo = Path(d) / "malo.sqlite3"
+            malo.write_bytes(b"esto no es una base de datos" * 100)
+            with self.assertRaises(CommandError):
+                comprobar(malo)
+            # restaurar un archivo dañado no toca la base actual
+            antes = Calificacion.objects.count()
+            with self.assertRaises(CommandError):
+                call_command("restaurar", str(malo), si=True, carpeta=d, stdout=__import__("io").StringIO())
+            self.assertEqual(Calificacion.objects.count(), antes)
+
+    def test_restaurar_regresa_los_datos_y_guarda_la_base_anterior(self):
+        from django.core.management.base import CommandError
+        salida = __import__("io").StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            call_command("respaldar", carpeta=d, stdout=salida)
+            respaldo = next(Path(d).glob("escuela_*.sqlite3"))
+            cambiadas = lambda: Calificacion.objects.filter(observaciones="ERROR A DESHACER").count()  # noqa: E731
+            Calificacion.objects.update(observaciones="ERROR A DESHACER")
+            self.assertGreater(cambiadas(), 0)
+            with self.assertRaises(CommandError):  # sin --si no cambia nada
+                call_command("restaurar", str(respaldo), carpeta=d, stdout=salida)
+            self.assertGreater(cambiadas(), 0)
+            call_command("restaurar", str(respaldo), si=True, carpeta=d, stdout=salida)
+            self.assertEqual(cambiadas(), 0)
+            self.assertEqual(len(list(Path(d).glob("antes_de_restaurar_*.sqlite3"))), 1)
 
 
 # ====================================================================== flujo de enterado y revisión
@@ -977,3 +1027,269 @@ class PruebasGestionEscolar(TestCase):
         # y puede agendar cita con su tutor aunque no le dé clase
         from .citas import maestros_del_alumno
         self.assertTrue(maestros_del_alumno(al).filter(pk=reyes.id).exists())
+
+
+# ====================================================================== matriz de acceso (todas las rutas × todos los roles)
+from django.urls import URLPattern, URLResolver, get_resolver  # noqa: E402
+
+
+def _rutas(resolver=None, prefijo=""):
+    for p in (resolver or get_resolver()).url_patterns:
+        if isinstance(p, URLResolver):
+            yield from _rutas(p, prefijo + str(p.pattern))
+        elif isinstance(p, URLPattern):
+            yield prefijo + str(p.pattern)
+
+
+class PruebasMatrizAcceso(TestCase):
+    """
+    Entra con cada tipo de usuario a CADA página del sistema y comprueba que solo los roles
+    autorizados la abren. Si alguien agrega una ruta nueva y no la registra aquí, esta prueba falla:
+    así ninguna página nueva queda abierta por descuido.
+    """
+    USUARIOS = ["admin", "direccion", "control", "coordinacion", "recursos", "mtra.lopez", "26001", None]
+    PERSONAL_TODO = {"admin", "direccion", "control", "coordinacion", "recursos"}
+    TODOS = set(USUARIOS)
+    CON_SESION = TODOS - {None}
+
+    # ruta -> quién puede abrirla (los demás deben recibir 403, 404 o ir a iniciar sesión)
+    PERMITIDOS = {
+        "": TODOS, "entrar/": TODOS, "salud/": TODOS, "privacidad/": TODOS, "verificar/<uuid:folio>/": TODOS, "api/estado": TODOS,
+        "cambiar-contrasena/": CON_SESION,
+        "alumno/": {"26001"}, "alumno/calificaciones/": {"26001"}, "alumno/horario/": {"26001"},
+        "alumno/historial/": {"26001"}, "alumno/tramites/": {"26001"}, "alumno/citas/": {"26001"},
+        "alumno/citas/agendar/<int:maestro_id>/": {"26001"}, "alumno/evaluacion/": {"26001"},
+        "alumno/boleta/": {"26001"}, "alumno/calificacion/<int:cal_id>/": {"26001"},
+        "maestro/": {"admin", "mtra.lopez"},
+        "maestro/captura/<int:asignacion_id>/<int:periodo_id>/": {"admin", "mtra.lopez"},
+        "maestro/excel/": {"admin", "mtra.lopez"}, "maestro/excel/plantilla/<int:periodo_id>/": {"admin", "mtra.lopez"},
+        "maestro/aclaraciones/": {"mtra.lopez"}, "maestro/aclaraciones/citar/": {"mtra.lopez"},
+        "maestro/horario/": {"mtra.lopez"}, "maestro/prorrogas/": {"mtra.lopez"}, "maestro/tutorias/": {"mtra.lopez"},
+        "panel/": PERSONAL_TODO,
+        "panel/personal/": {"admin"},
+        "panel/alumnos/": {"admin", "control"}, "panel/alumnos/<int:alumno_id>/": {"admin", "control"},
+        "panel/importar-alumnos/": {"admin", "control"}, "panel/importar-alumnos/contrasenas/": {"admin", "control"},
+        "panel/prorrogas/": {"admin", "control"}, "panel/tramites/": {"admin", "control"},
+        "panel/tramites/<int:tramite_id>/documento/": {"admin", "control"},
+        "panel/periodos/": {"admin", "control"}, "panel/dias-inhabiles/": {"admin", "control"},
+        "panel/restablecer/": {"admin", "control"},
+        "panel/maestros/": {"admin", "coordinacion"}, "panel/asignaciones/": {"admin", "coordinacion"},
+        "panel/revisiones/": {"admin", "coordinacion"}, "panel/tutorias/": {"admin", "coordinacion"},
+        "panel/evaluacion-docente/": {"admin", "direccion", "coordinacion"},
+        "panel/evaluacion-docente/<int:evaluacion_id>/": {"admin", "direccion", "coordinacion"},
+        "panel/evaluacion-docente/<int:evaluacion_id>/exportar/": {"admin", "direccion", "coordinacion"},
+        "panel/horario-clases/": PERSONAL_TODO,
+        "panel/aulas/": {"admin", "coordinacion", "recursos"},
+        "panel/aulas/<int:aula_id>/resguardo/": {"admin", "direccion", "recursos"},
+        "panel/inventario/": {"admin", "direccion", "recursos"},
+        "panel/inventario/nuevo/": {"admin", "recursos"}, "panel/inventario/<int:bien_id>/": {"admin", "recursos"},
+        "panel/avisos/": {"admin", "direccion", "control", "coordinacion"},
+        "panel/bitacora/": {"admin", "direccion"},
+        "panel/grupo/<int:grupo_id>/boletas/": {"admin", "direccion", "control"},
+        "panel/grupo/<int:grupo_id>/exportar/": {"admin", "direccion", "control"},
+        "panel/seguimiento/<int:periodo_id>/": {"admin", "direccion", "control", "coordinacion"},
+        "panel/calificacion/<int:cal_id>/": {"admin", "direccion", "control", "coordinacion"},
+        "panel/acta/cerrar/<int:asignacion_id>/<int:periodo_id>/": {"admin", "control"},
+    }
+    # Rutas que se prueban en otras clases porque necesitan un objeto creado por el flujo
+    # (una revisión, un acta cerrada, una evaluación abierta) o solo aceptan POST / token del programa.
+    PROBADAS_EN_OTRA_PARTE = {
+        "salir/", "alumno/calificacion/<int:cal_id>/confirmar/",
+        "alumno/evaluacion/<int:evaluacion_id>/<int:asignacion_id>/", "maestro/revision/<int:sol_id>/",
+        "panel/escalada/<int:sol_id>/", "acta/<uuid:folio>/",
+        "api/login", "api/logout", "api/mis-clases", "api/calificaciones/<int:asignacion_id>/<int:periodo_id>",
+        "api/excel/plantilla/<int:periodo_id>", "api/excel/importar",
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def _url(self, ruta):
+        from .models import Aula, Bien, EvaluacionDocente
+        al = Alumno.objects.get(matricula="26001")
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez", grupo__ciclo__activo=True).first()
+        periodo = Periodo.objects.filter(ciclo=asig.grupo.ciclo).first()
+        valores = {
+            "<int:maestro_id>": asig.maestro_id, "<int:cal_id>": Calificacion.objects.filter(alumno=al).first().id,
+            "<int:asignacion_id>": asig.id, "<int:periodo_id>": periodo.id, "<int:alumno_id>": al.id,
+            "<int:tramite_id>": Tramite.objects.first().id, "<int:evaluacion_id>": EvaluacionDocente.objects.filter(cierra__lt=timezone.now()).first().id,
+            "<int:aula_id>": Aula.objects.first().id, "<int:bien_id>": Bien.objects.first().id,
+            "<int:grupo_id>": asig.grupo_id, "<uuid:folio>": "00000000-0000-0000-0000-000000000000",
+        }
+        url = "/" + ruta
+        for k, v in valores.items():
+            url = url.replace(k, str(v))
+        return url
+
+    def test_toda_ruta_tiene_permisos_definidos(self):
+        sin_definir = [r for r in _rutas() if not r.startswith("administracion/")
+                       and r not in self.PERMITIDOS and r not in self.PROBADAS_EN_OTRA_PARTE]
+        self.assertEqual(sin_definir, [], "Rutas nuevas sin permisos en PruebasMatrizAcceso.PERMITIDOS")
+
+    def test_cada_usuario_solo_abre_lo_suyo(self):
+        from django.contrib.auth import get_user_model
+        entrar = "/entrar/"
+        fallas = []
+        for u in self.USUARIOS:
+            c = Client()
+            if u:
+                c.force_login(get_user_model().objects.get(username=u))
+            for ruta, permitidos in self.PERMITIDOS.items():
+                r = c.get(self._url(ruta))
+                al_login = r.status_code == 302 and r["Location"].startswith(entrar)
+                if u in permitidos:
+                    if r.status_code not in (200, 302) or (al_login and ruta != "salir/"):
+                        fallas.append(f"{u} debería abrir /{ruta} y recibió {r.status_code}")
+                elif r.status_code == 200 or (r.status_code == 302 and not al_login and ruta != ""):
+                    fallas.append(f"{u} NO debería abrir /{ruta} y recibió {r.status_code}")
+        self.assertEqual(fallas, [])
+
+    def test_administracion_tecnica_solo_admin_general(self):
+        from django.contrib.auth import get_user_model
+        for u in self.USUARIOS:
+            c = Client()
+            if u:
+                c.force_login(get_user_model().objects.get(username=u))
+            r = c.get("/administracion/core/calificacion/")
+            self.assertEqual(r.status_code == 200, u == "admin", u)
+
+
+# ====================================================================== correcciones de la revisión del 19-dic-2026
+class PruebasCorrecciones(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=_io.StringIO())
+
+    def setUp(self):
+        cache.clear()
+
+    def _token(self):
+        r = self.client.post("/api/login", json.dumps({"usuario": "mtra.lopez", "contrasena": "maestro123"}),
+                             content_type="application/json")
+        return r.json()["token"]
+
+    def _enviar(self, t, asig, per, alumno, valor, capturado_en=None):
+        datos = {"calificaciones": [{"alumno_id": alumno.id, "valor": valor}]}
+        if capturado_en is not None:
+            datos["capturado_en"] = capturado_en
+        return self.client.post(f"/api/calificaciones/{asig.id}/{per.id}", json.dumps(datos),
+                                content_type="application/json", HTTP_AUTHORIZATION=f"Token {t}").json()
+
+    def test_captura_sin_internet_no_pisa_un_cambio_posterior(self):
+        t = self._token()
+        asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez", grupo__ciclo__activo=True).first()
+        per = Periodo.objects.get(ciclo__activo=True, orden=2)
+        alumno = asig.grupo.alumnos.first()
+        hace_una_hora = (timezone.now() - timedelta(hours=1)).timestamp()
+        # la PC guardó 7.0 sin internet hace una hora; mientras, desde la web se capturó 9.0
+        self.assertEqual(self._enviar(t, asig, per, alumno, "9.0")["guardadas"], 1)
+        r = self._enviar(t, asig, per, alumno, "7.0", capturado_en=hace_una_hora)
+        self.assertEqual(r["guardadas"], 0)
+        self.assertTrue(r["errores"][0]["conflicto"])
+        self.assertEqual(Calificacion.objects.get(alumno=alumno, asignacion=asig, periodo=per).valor, Decimal("9.0"))
+        # una captura sin internet MÁS NUEVA que el último cambio sí se guarda
+        r = self._enviar(t, asig, per, alumno, "8.0", capturado_en=timezone.now().timestamp() + 5)
+        self.assertEqual(r["guardadas"], 1)
+        # y una fecha basura se rechaza con mensaje, no con error 500
+        r = self.client.post(f"/api/calificaciones/{asig.id}/{per.id}",
+                             json.dumps({"calificaciones": [], "capturado_en": "ayer"}),
+                             content_type="application/json", HTTP_AUTHORIZATION=f"Token {t}")
+        self.assertEqual(r.status_code, 400)
+
+    def test_boletas_del_grupo_iguales_a_las_individuales(self):
+        from .servicios import boleta, boletas_de_grupo
+        grupo = Asignacion.objects.filter(grupo__ciclo__activo=True).first().grupo
+        alumnos = list(Alumno.objects.filter(grupo=grupo, activo=True))
+        for solo in (True, False):
+            for a, b in boletas_de_grupo(grupo, alumnos, solo_publicadas=solo):
+                self.assertEqual(b, boleta(a, solo_publicadas=solo))
+
+    def test_boletas_del_grupo_con_pocas_consultas(self):
+        c = Client()
+        c.force_login(User.objects.get(username="control"))
+        grupo = Asignacion.objects.filter(grupo__ciclo__activo=True).first().grupo
+        c.get(f"/panel/grupo/{grupo.id}/boletas/")
+        with self.assertNumQueries(11):
+            self.assertEqual(c.get(f"/panel/grupo/{grupo.id}/boletas/").status_code, 200)
+
+    def test_excel_bomba_zip_se_rechaza(self):
+        import zipfile
+        from . import excel
+        b = _io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("xl/worksheets/sheet1.xml", b"0" * (60 * 1024 * 1024))  # 60 MB que comprimen a ~60 KB
+        self.assertLess(len(b.getvalue()), excel.TAMANO_MAXIMO)
+        with self.assertRaisesMessage(excel.ErrorExcel, "demasiado grande"):
+            excel._abrir(b.getvalue())
+
+    def test_parametros_basura_no_dan_error_500(self):
+        c = Client(raise_request_exception=False)
+        c.force_login(User.objects.get(username="mtra.lopez"))
+        per = Periodo.objects.filter(ciclo__activo=True).first()
+        for url in ("/maestro/excel/?asignacion=abc&periodo=xyz", f"/maestro/excel/plantilla/{per.id}/?asignacion=abc"):
+            self.assertLess(c.get(url).status_code, 500, url)
+        r = self.client.get(f"/api/excel/plantilla/{per.id}?asignacion=abc", HTTP_AUTHORIZATION=f"Token {self._token()}")
+        self.assertEqual(r.status_code, 404)
+        c.force_login(User.objects.get(username="recursos"))
+        self.assertEqual(c.get("/panel/inventario/?aula=abc").status_code, 200)
+        c.force_login(User.objects.get(username="26001"))
+        maestro = Maestro.objects.filter(asignaciones__grupo__alumnos__matricula="26001").first()
+        self.assertLess(c.get(f"/alumno/citas/agendar/{maestro.id}/?cal=abc").status_code, 500)
+
+    def test_salud(self):
+        r = Client().get("/salud/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {"ok": True})
+
+    def test_errores_quedan_en_el_registro(self):
+        import logging
+        from django.conf import settings as conf
+        handlers = {h.__class__.__name__ for h in logging.getLogger("django.request").handlers}
+        self.assertIn("RotatingFileHandler", handlers)
+        self.assertTrue(Path(conf.LOGS_DIR).is_dir())
+
+
+# ---------------------------------------------------------------------------
+#  Archivos de la interfaz (paso 2, «más ligero»): que no falte nada al recortar
+# ---------------------------------------------------------------------------
+class PruebasArchivosInterfaz(TestCase):
+    CORE = Path(__file__).resolve().parent
+
+    def _textos(self, *patrones):
+        for patron in patrones:
+            for archivo in self.CORE.rglob(patron):
+                if "static" in archivo.parts or "migrations" in archivo.parts:
+                    continue
+                yield archivo, archivo.read_text(encoding="utf-8")
+
+    def test_iconos_usados_existen(self):
+        """Cada «bi-nombre» de las plantillas o el Python está en el CSS recortado
+        (si falla: cd frontend && python iconos.py && npm run css)."""
+        css = (self.CORE / "static/core/css/app.css").read_text(encoding="utf-8")
+        js = (self.CORE / "static/core/js/app.js").read_text(encoding="utf-8")
+        faltan = set()
+        textos = list(self._textos("*.html", "*.py")) + [(Path("app.js"), js)]
+        for archivo, texto in textos:
+            if archivo.name == "tests.py":
+                continue
+            for nombre in re.findall(r"\bbi-([a-z0-9]+(?:-[a-z0-9]+)*)", texto):
+                if f".bi-{nombre}::before" not in css and f".bi-{nombre}:before" not in css:
+                    faltan.add(f"bi-{nombre} ({archivo.name})")
+        self.assertFalse(faltan, f"Íconos sin recortar: {sorted(faltan)}")
+
+    def test_archivos_estaticos_existen(self):
+        """Cada {% static '...' %} de las plantillas existe (si no, la página da error 500 en producción)."""
+        from django.contrib.staticfiles import finders
+        faltan = []
+        for archivo, texto in self._textos("*.html"):
+            for ruta in re.findall(r"\{%\s*static\s+['\"]([^'\"]+)['\"]", texto):
+                if not finders.find(ruta):
+                    faltan.append(f"{ruta} ({archivo.name})")
+        self.assertFalse(faltan, f"Archivos estáticos que no existen: {faltan}")
+
+    def test_aviso_de_privacidad_publico_y_enlazado(self):
+        r = Client().get("/privacidad/")
+        self.assertContains(r, "Aviso de privacidad integral")
+        self.assertContains(r, "ARCO")
+        self.assertContains(Client().get("/entrar/"), 'href="/privacidad/"')

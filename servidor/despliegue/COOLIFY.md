@@ -53,4 +53,18 @@ En **Scheduled Tasks** del recurso agrega una tarea diaria:
 - Command: `python manage.py respaldar`
 - Frequency: `0 2 * * *`
 
-Los respaldos quedan en `/datos/respaldos` (dentro del volumen). Cópialos también fuera del servidor.
+Los respaldos quedan en `/datos/respaldos` (dentro del volumen), junto con `clave_secreta.txt`. Cada uno se
+comprueba antes de borrar los viejos. Cópialos también fuera del servidor: si montas otro volumen o una
+unidad de red, usa `python manage.py respaldar --copiar-a /ruta/de/esa/unidad`.
+
+## 7. Errores y salud del sistema
+- **Registro de errores**: cada error del servidor queda en `/datos/logs/errores.log` (dentro del volumen) y
+  también aparece en **Logs** del recurso. Para recibir un correo cuando algo falle, agrega
+  `ESCUELA_CORREO_ERRORES=tu_correo@upn.mx` (requiere el correo SMTP configurado).
+- **Salud**: la imagen trae un *healthcheck* que consulta `/salud/` cada minuto; si el sistema o la base
+  dejan de responder tres veces seguidas, Coolify lo marca como no sano y lo reinicia. Puedes usar la misma
+  dirección (`https://tu-dominio/salud/`) en un monitor gratuito como UptimeRobot para que te avise si se cae.
+
+## 8. Si se cae
+Sigue la guía [`SI_SE_CAE.md`](SI_SE_CAE.md): revisar, reiniciar, regresar a la versión anterior o
+restaurar un respaldo con `python manage.py restaurar`.

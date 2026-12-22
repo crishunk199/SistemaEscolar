@@ -5,8 +5,8 @@
 <div class="tarjeta" style="max-width:460px">
   <p class="sutil">Genera una contraseña nueva y quita el bloqueo por intentos fallidos.</p>
   <form method="post">{% csrf_token %}
-    <label>Matrícula del alumno o usuario del maestro</label>
-    <input type="text" name="usuario" required autofocus>
+    <label for="rc-usuario">Matrícula del alumno o usuario del maestro</label>
+    <input id="rc-usuario" type="text" name="usuario" required autofocus>
     <p><button type="submit">Generar contraseña nueva</button></p>
   </form>
 </div>

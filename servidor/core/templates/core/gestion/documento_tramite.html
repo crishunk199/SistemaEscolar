@@ -6,7 +6,6 @@
   <a class="btn btn-outline-secondary" href="{% url 'gestion_tramites' %}">Volver</a></div>
 <div class="hoja-carta">
   <div class="d-flex align-items-center gap-3 mb-4" style="border-bottom:2px solid #222;padding-bottom:.6rem">
-    <div style="width:70px">{% include "core/_logo_upn.html" %}</div>
     <div><div class="fw-bold" style="font-size:13pt">{{ NOMBRE_ESCUELA }}</div><div style="font-size:9.5pt">Control escolar{% if DIRECCION_ESCUELA %} · {{ DIRECCION_ESCUELA }}{% endif %}</div></div>
     <div class="ms-auto text-end" style="font-size:9pt">Folio {{ t.folio }}<br>{{ hoy|date:"j \d\e F \d\e Y" }}</div>
   </div>

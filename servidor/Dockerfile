@@ -24,5 +24,9 @@ RUN useradd --system --uid 1000 --home-dir /app escuela \
 USER escuela
 EXPOSE 8000
 
+# Coolify reinicia el contenedor si el sistema o la base dejan de responder
+HEALTHCHECK --interval=60s --timeout=5s --start-period=60s --retries=3 \
+  CMD ["python", "salud.py"]
+
 # servir.py aplica migraciones, junta los archivos estáticos y arranca Waitress
 CMD ["python", "servir.py"]

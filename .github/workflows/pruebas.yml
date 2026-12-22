@@ -1,0 +1,59 @@
+# Revisión automática: en cada cambio corre todas las pruebas, busca fallas conocidas en las
+# dependencias y revisa la configuración de producción. Si algo falla, GitHub lo marca en rojo.
+name: Pruebas y seguridad
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 13 * * 1"   # cada lunes, por si sale una falla nueva en Django u otra dependencia
+
+permissions:
+  contents: read
+
+jobs:
+  servidor:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: servidor/requirements.txt
+      - run: pip install -r requirements.txt pip-audit
+      - name: Pruebas del sistema (permisos, enterado, respaldos, módulos)
+        run: python manage.py test core
+      - name: Dependencias sin fallas conocidas
+        run: pip-audit -r requirements.txt
+      - name: Configuración de producción
+        env:
+          ESCUELA_HOSTS: calificaciones.ejemplo.edu.mx
+          ESCUELA_HTTPS: "1"
+          ESCUELA_SECRET_KEY: clave-solo-para-la-revision-automatica-0123456789abcdef
+        run: python manage.py check --deploy --fail-level ERROR
+      - name: Archivos estáticos (compresión y huellas de producción)
+        env:
+          ESCUELA_DEBUG: "0"
+        run: python manage.py collectstatic --noinput
+      - name: Migraciones al día
+        run: python manage.py makemigrations --check --dry-run
+
+  escritorio:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: escritorio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Envíos sin internet del programa de maestros
+        run: python -m unittest pruebas_cliente -v

@@ -10,6 +10,8 @@ Las opciones sensibles se leen de variables de entorno para no dejarlas en el c�
                        Por defecto la carpeta servidor/. En Docker/Coolify: un volumen persistente, ej. /datos
   ESCUELA_HOSTS        dominios separados por coma, ej. "calificaciones.miescuela.mx,localhost"
   ESCUELA_NOMBRE       nombre de la escuela que aparece en el portal y las boletas
+  ESCUELA_CORREO_ERRORES  correo(s), separados por coma, que reciben un aviso cuando el sistema falla
+                       (requiere ESCUELA_SMTP_SERVIDOR). Los errores siempre quedan en <ESCUELA_DATOS>/logs/
 """
 import os
 import sys
@@ -50,13 +52,16 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 NOMBRE_ESCUELA = os.environ.get("ESCUELA_NOMBRE", "Escuela de Ejemplo")
 # Colores del portal Chililico: café del engobe (principal) y barro rojizo (acento).
 # El azul oficial #005cab se conserva solo en el logotipo.
-COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#4A2418")
-COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#9C3E25")
+COLOR_PRIMARIO = os.environ.get("ESCUELA_COLOR_PRIMARIO", "#5A2C1C")
+COLOR_ACENTO = os.environ.get("ESCUELA_COLOR_ACENTO", "#B4532A")
 SIGLAS_ESCUELA = os.environ.get("ESCUELA_SIGLAS", "UPN")
 # Datos del pie del portal (se ocultan si están vacíos)
 DIRECCION_ESCUELA = os.environ.get("ESCUELA_DIRECCION", "")
 TELEFONO_ESCUELA = os.environ.get("ESCUELA_TELEFONO", "")
 CORREO_ESCUELA = os.environ.get("ESCUELA_CORREO", "")
+# Correo del área que atiende solicitudes de datos personales (derechos ARCO); si no se da, se usa ESCUELA_CORREO
+CORREO_PRIVACIDAD = os.environ.get("ESCUELA_CORREO_PRIVACIDAD", "") or CORREO_ESCUELA
+AVISO_PRIVACIDAD_FECHA = os.environ.get("ESCUELA_AVISO_FECHA", "20 de diciembre de 2026")
 # Foto de la sección «Nuestra identidad» (ruta o URL de una foto propia). Vacía: se muestra el motivo del ave.
 FOTO_IDENTIDAD = os.environ.get("ESCUELA_FOTO_IDENTIDAD", "")
 
@@ -71,7 +76,11 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Comprime las páginas (un HTML de 45 KB viaja en unos 8 KB). Django ≥ 4.2 la protege contra BREACH.
+    "django.middleware.gzip.GZipMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Sirve CSS, JS, letras e íconos comprimidos y con caché larga (sin necesitar Nginx)
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -181,6 +190,14 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# En producción los archivos llevan una huella en el nombre (app.3f9a1c.css): el celular los guarda
+# un año y, al cambiar el diseño, descarga solo el nuevo. En pruebas se usa el almacenamiento simple.
+PRUEBAS = len(sys.argv) > 1 and sys.argv[1] == "test"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage" if (DEBUG or PRUEBAS)
+                    else "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -195,3 +212,47 @@ if os.environ.get("ESCUELA_HTTPS", "0") == "1":
     SECURE_SSL_REDIRECT = os.environ.get("ESCUELA_REDIRIGIR_HTTPS", "0") == "1"  # Cloudflare/Nginx suelen hacerlo ya
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# ---------------------------------------------------------------- registro de errores
+# Todo error del servidor queda en <ESCUELA_DATOS>/logs/errores.log (se rota a los 5 MB, guarda 5 copias)
+# y también sale por la consola (en Coolify aparece en "Logs"). Con ESCUELA_CORREO_ERRORES y correo
+# configurado, además llega un aviso por correo.
+LOGS_DIR = DATOS_DIR / "logs"
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+ADMINS = [("Administrador", c.strip()) for c in os.environ.get("ESCUELA_CORREO_ERRORES", "").split(",") if c.strip()]
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "filters": {
+        "sin_debug": {"()": "django.utils.log.RequireDebugFalse"},
+    },
+    "handlers": {
+        "consola": {"class": "logging.StreamHandler", "formatter": "simple"},
+        "archivo": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOGS_DIR / "errores.log",
+            "maxBytes": 5 * 1024 * 1024,
+            "backupCount": 5,
+            "encoding": "utf-8",
+            "formatter": "simple",
+            "level": "WARNING",
+        },
+        "correo": {
+            "class": "django.utils.log.AdminEmailHandler",
+            "level": "ERROR",
+            "filters": ["sin_debug"],
+        },
+    },
+    "root": {"handlers": ["consola", "archivo"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["consola", "archivo"], "level": "INFO" if DEBUG else "WARNING", "propagate": False},
+        # solo errores 500 (los 403/404 de bots y enlaces viejos no llenan el registro): archivo + correo
+        "django.request": {"handlers": ["consola", "archivo"] + (["correo"] if ADMINS and not PRUEBAS else []),
+                           "level": "ERROR", "propagate": False},
+        "core": {"handlers": ["consola", "archivo"], "level": "INFO", "propagate": False},
+    },
+}

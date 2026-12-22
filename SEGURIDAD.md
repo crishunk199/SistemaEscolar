@@ -29,6 +29,29 @@ Ya estaba bien y se comprobó: cada alumno solo ve lo suyo, un maestro no ve gru
 Las pruebas `PruebasSeguridad` en `servidor/core/tests.py` repiten cada ataque; corre
 `python manage.py test core` después de cualquier cambio.
 
+### Revisión del 19 de diciembre de 2026
+- **Matriz de acceso** (`PruebasMatrizAcceso`): entra con los 8 tipos de usuario (administrador,
+  dirección, control escolar, coordinación, recursos materiales, docente, alumno y sin sesión) a
+  todas las páginas y comprueba que solo los roles autorizados las abren. Si se agrega una ruta
+  nueva sin declarar quién la puede ver, la prueba falla. No se encontraron accesos indebidos.
+- **Respaldos**: el respaldo de prueba copiaba un archivo vacío sin que nadie lo notara. Ahora cada
+  respaldo se comprueba (`integrity_check` y conteo de calificaciones) antes de borrar los viejos,
+  guarda también `clave_secreta.txt` y con `--copiar-a` deja otra copia fuera del servidor.
+- **Programa de maestros**: `escritorio/pruebas_cliente.py` comprueba que una captura sin internet
+  se conserva, se envía al volver la conexión, se reintenta ante errores temporales y se respalda
+  si el servidor la rechaza.
+- **Registro de errores** en `<ESCUELA_DATOS>/logs/errores.log` (rotado) y aviso por correo opcional
+  (`ESCUELA_CORREO_ERRORES`). Ruta `/salud/` para Coolify y monitores externos.
+- **Capturas sin internet**: el programa manda la hora de la captura; si la calificación cambió en el
+  sistema después de esa hora, el servidor no la sobrescribe y el programa avisa y guarda una copia.
+- **Excel**: antes de abrirlo se revisa su tamaño descomprimido (bomba zip) y se lee con `defusedxml`.
+- **Parámetros inválidos en la URL** (`?asignacion=abc`) ya no provocan errores 500 (5 lugares corregidos).
+- **Rendimiento**: páginas comprimidas con gzip; CSS, JS, letras e íconos servidos por WhiteNoise
+  comprimidos y con caché de un año (nombres con huella). Boletas de un grupo: de 3 consultas por alumno
+  a 11 en total.
+- **Revisión automática en GitHub** (`.github/workflows/pruebas.yml`): en cada cambio y cada lunes
+  corre las pruebas, `pip-audit`, `check --deploy` y revisa que no falten migraciones.
+
 ## Lista para publicar en internet
 
 - [ ] `ESCUELA_HOSTS=calificaciones.tuescuela.edu.mx` (sin esto acepta cualquier dominio)
@@ -36,6 +59,6 @@ Las pruebas `PruebasSeguridad` en `servidor/core/tests.py` repiten cada ataque; 
 - [ ] Nunca `ESCUELA_DEBUG=1` en el servidor real
 - [ ] Correo real (`ESCUELA_SMTP_*`) para los códigos del enterado
 - [ ] Cambiar la contraseña de `admin` y no usar `datos_demo`
-- [ ] Respaldo diario de `db.sqlite3` y `clave_secreta.txt` (fuera del servidor)
+- [ ] Respaldo diario: `python manage.py respaldar --copiar-a <carpeta fuera del servidor>` (guarda la base y `clave_secreta.txt`)
 - [ ] Cada mes: `pip install -U -r requirements.txt` y `pip-audit -r requirements.txt`
 - [ ] Cada semana: `python manage.py verificar_bitacora`

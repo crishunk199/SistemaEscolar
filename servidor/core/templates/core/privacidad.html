@@ -1,0 +1,78 @@
+{% extends "core/base.html" %}
+{% block titulo %}Aviso de privacidad{% endblock %}
+{% block contenido %}
+{# BORRADOR para revisión de la Dirección y del área de transparencia de la Unidad antes de publicarse.   #}
+{# Datos que se ajustan sin tocar el código: ESCUELA_NOMBRE, ESCUELA_DIRECCION, ESCUELA_CORREO,          #}
+{# ESCUELA_TELEFONO y ESCUELA_CORREO_PRIVACIDAD (correo del área que atiende los derechos ARCO).         #}
+<article class="card shadow-sm mx-auto my-3 aviso-privacidad" style="max-width:820px">
+<div class="card-body p-4 p-md-5">
+  <h1 class="h2 mb-1">Aviso de privacidad integral</h1>
+  <p class="text-body-secondary mb-4">Sistema escolar · {{ NOMBRE_ESCUELA }} · Última actualización: {{ AVISO_FECHA }}</p>
+
+  <section aria-labelledby="ap-simplificado" class="alert alert-info">
+    <h2 id="ap-simplificado" class="h6 fw-bold">En pocas palabras</h2>
+    <p class="mb-0">Usamos tus datos solo para llevar tu vida escolar: inscripción, calificaciones, horarios,
+    trámites, citas y tutorías. No los vendemos, no los compartimos para publicidad y el sistema no usa
+    herramientas de rastreo de terceros. Puedes pedir verlos, corregirlos u oponerte a su uso escribiendo a
+    {% if CORREO_PRIVACIDAD %}<a href="mailto:{{ CORREO_PRIVACIDAD }}">{{ CORREO_PRIVACIDAD }}</a>{% else %}la Dirección de la Unidad{% endif %}.</p>
+  </section>
+
+  <h2 class="h5 mt-4">1. Quién es responsable de tus datos</h2>
+  <p>{{ NOMBRE_ESCUELA }}{% if DIRECCION_ESCUELA %}, con domicilio en {{ DIRECCION_ESCUELA }},{% endif %} es responsable
+  del tratamiento de los datos personales que se registran en este sistema, conforme a la Ley General de Protección
+  de Datos Personales en Posesión de Sujetos Obligados y a la ley de la materia del Estado de Hidalgo.</p>
+
+  <h2 class="h5 mt-4">2. Qué datos usamos</h2>
+  <ul>
+    <li><strong>Alumnas y alumnos:</strong> nombre, matrícula, CURP, grupo, correo electrónico, nombre y teléfono de
+      madre, padre o tutor, calificaciones y observaciones, historial académico, trámites, citas, tutorías y
+      solicitudes de revisión.</li>
+    <li><strong>Docentes y personal:</strong> nombre, usuario, correo electrónico, teléfono, materias y grupos
+      asignados, horarios y los cambios que hacen en el sistema.</li>
+    <li><strong>Datos de uso:</strong> fecha y hora de acceso, acciones realizadas (bitácora) y, al confirmar
+      calificaciones, la dirección IP del equipo. Sirven para la seguridad y para comprobar que nadie altere
+      la información.</li>
+  </ul>
+  <p>No pedimos datos sensibles (salud, religión, origen étnico, etc.). Las notas de tutoría marcadas como privadas
+  solo las ve la tutora o el tutor que las escribió.</p>
+
+  <h2 class="h5 mt-4">3. Para qué los usamos</h2>
+  <p><strong>Finalidades necesarias:</strong> registrar y publicar calificaciones; emitir boletas, actas, constancias
+  y kárdex; atender trámites, citas, tutorías y aclaraciones; organizar grupos, horarios y aulas; dar acceso
+  seguro al sistema y enviarte por correo códigos de verificación y avisos escolares.</p>
+  <p><strong>Evaluación docente:</strong> las respuestas son anónimas. El sistema solo guarda que ya evaluaste
+  una materia, no lo que respondiste, y no muestra resultados de grupos con muy pocas respuestas.</p>
+  <p>No usamos tus datos para fines distintos a los escolares.</p>
+
+  <h2 class="h5 mt-4">4. Con quién se comparten</h2>
+  <p>Solo con autoridades educativas y otras autoridades competentes cuando la ley lo exige, o cuando tú lo
+  solicitas (por ejemplo, una constancia). No se transfieren a empresas ni se usan para publicidad. Los correos
+  de aviso se envían mediante el servicio de correo de la institución.</p>
+
+  <h2 class="h5 mt-4">5. Cómo los cuidamos y cuánto tiempo</h2>
+  <p>El acceso es con usuario y contraseña, cada persona ve solo lo que le corresponde según su papel (alumno,
+  docente, control escolar o dirección), las conexiones van cifradas y cada cambio a una calificación queda
+  registrado. Se guardan respaldos diarios comprobados. Los datos académicos se conservan el tiempo que señalan
+  las disposiciones de control escolar y de archivo aplicables; los respaldos se renuevan de forma automática.</p>
+
+  <h2 class="h5 mt-4">6. Cookies y almacenamiento en tu navegador</h2>
+  <p>Solo usamos las cookies indispensables para mantener tu sesión abierta (se cierra al cerrar el navegador
+  o tras 8 horas) y proteger los formularios. Tu preferencia de modo de día o de noche se guarda en tu propio
+  navegador. No hay cookies de publicidad ni de medición de terceros.</p>
+
+  <h2 class="h5 mt-4">7. Tus derechos (ARCO)</h2>
+  <p>Puedes pedir <strong>A</strong>cceso a tus datos, su <strong>R</strong>ectificación si están mal,
+  su <strong>C</strong>ancelación o <strong>O</strong>ponerte a su uso, así como la portabilidad cuando proceda.
+  Preséntalo por escrito en la Dirección de la Unidad{% if CORREO_PRIVACIDAD %} o al correo
+  <a href="mailto:{{ CORREO_PRIVACIDAD }}">{{ CORREO_PRIVACIDAD }}</a>{% endif %}{% if TELEFONO_ESCUELA %}; dudas al {{ TELEFONO_ESCUELA }}{% endif %}.
+  Indica tu nombre, matrícula o usuario, qué datos y qué pides. Para corregir una calificación usa también
+  la opción «Solicitar revisión» dentro del sistema.</p>
+  <p>Si no recibes respuesta o no estás de acuerdo con ella, puedes acudir a la autoridad garante en materia de
+  protección de datos personales que corresponda.</p>
+
+  <h2 class="h5 mt-4">8. Cambios a este aviso</h2>
+  <p class="mb-0">Cualquier cambio se publicará en esta misma página, que siempre está disponible desde el pie de
+  página y desde la pantalla de inicio de sesión.</p>
+</div>
+</article>
+{% endblock %}

@@ -24,7 +24,7 @@
       <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
         {% if asignacion %}<input type="hidden" name="asignacion" value="{{ asignacion.id }}">{% endif %}
         {% if periodo %}<input type="hidden" name="periodo" value="{{ periodo.id }}">{% endif %}
-        <input class="form-control mb-3" type="file" name="archivo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+        <input class="form-control mb-3" type="file" name="archivo" aria-label="Archivo de Excel con calificaciones" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
         <button class="btn btn-primary"><i class="bi bi-eye me-1"></i>Ver vista previa</button>
       </form>
       {% if asignacion %}<p class="small text-body-secondary mt-3 mb-0">¿Tienes tu propia hoja? Desde aquí también sirve cualquier Excel con columnas <strong>Matrícula</strong> y <strong>Calificación</strong> (y opcionalmente Faltas y Observaciones).</p>{% endif %}

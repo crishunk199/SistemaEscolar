@@ -1,5 +1,6 @@
 import csv
 import io
+import logging
 import secrets
 
 from django.contrib.auth.password_validation import validate_password
@@ -16,9 +17,30 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .flujo import registrar_evento
 from .models import Alumno, Calificacion, CicloEscolar, Grupo, Maestro, Periodo
 from .roles import es_personal, es_root, requiere
-from .servicios import ErrorCaptura, EscritorCSV, asignaciones_de, boleta, guardar_calificaciones, lista_captura
+from .servicios import (
+    ErrorCaptura, EscritorCSV, asignaciones_de, boleta, boletas_de_grupo,
+    guardar_calificaciones, lista_captura,
+)
 
 User = get_user_model()
+
+
+def privacidad(request):
+    """Aviso de privacidad integral: público, sin sesión."""
+    return render(request, "core/privacidad.html")
+
+
+def salud(request):
+    """Para Coolify y monitores externos: 200 si el sistema y la base responden, 503 si no. No revela datos."""
+    from django.db import connection
+    from django.http import JsonResponse
+    try:
+        with connection.cursor() as c:
+            c.execute("SELECT 1")
+        return JsonResponse({"ok": True})
+    except Exception:
+        logging.getLogger("core").exception("La base de datos no responde")
+        return JsonResponse({"ok": False}, status=503)
 
 
 def inicio(request):
@@ -114,9 +136,9 @@ def captura(request, asignacion_id, periodo_id):
 def boletas_grupo(request, grupo_id):
     grupo = get_object_or_404(Grupo, pk=grupo_id)
     incluir_todo = request.GET.get("todo") == "1"
-    alumnos = Alumno.objects.filter(grupo=grupo, activo=True).select_related("usuario")
+    alumnos = list(Alumno.objects.filter(grupo=grupo, activo=True).select_related("usuario", "grupo__ciclo"))
     return render(request, "core/boleta_imprimir.html", {
-        "boletas": [(a, boleta(a, solo_publicadas=not incluir_todo)) for a in alumnos],
+        "boletas": boletas_de_grupo(grupo, alumnos, solo_publicadas=not incluir_todo),
     })
 
 
