@@ -1257,6 +1257,240 @@ class PruebasCorrecciones(TestCase):
 
 
 # ====================================================================== contraseñas
+from unittest import mock  # noqa: E402
+
+from django.urls import reverse  # noqa: E402
+
+from . import servicios  # noqa: E402
+from .models import Grupo  # noqa: E402
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class PruebasFallasAltas(TestCase):
+    """Fallas de prioridad alta de la auditoría del 22 de diciembre de 2026."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("datos_demo", forzar=True, verbosity=0, stdout=__import__("io").StringIO())
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.core.cache import cache
+        cache.clear()
+        self.control = get_user_model().objects.get(username="control")
+        self.client.force_login(self.control)
+        self.asig = Asignacion.objects.filter(maestro__usuario__username="mtra.lopez",
+                                              grupo__ciclo__activo=True).first()
+        self.per = Periodo.objects.get(ciclo__activo=True, orden=1)
+        self.cals = Calificacion.objects.filter(asignacion=self.asig, periodo=self.per)
+        self.otro = Grupo.objects.filter(ciclo__activo=True).exclude(pk=self.asig.grupo_id).first()
+
+    # ---------------------------------------------------------------- actas
+
+    def fila_seguimiento(self):
+        r = self.client.get(reverse("seguimiento", args=[self.per.id]))
+        return next(f for f in r.context["filas"] if f["asig"].id == self.asig.id)
+
+    def test_acta_no_se_cierra_si_falta_quien_cambio_de_grupo(self):
+        self.cals.update(estado=Calificacion.ENTERADO)
+        cal = self.cals.first()
+        Calificacion.objects.filter(pk=cal.pk).update(estado=Calificacion.EN_REVISION)
+        Alumno.objects.filter(pk=cal.alumno_id).update(grupo=self.otro)
+        lista, pendientes = flujo.estado_acta(self.asig, self.per)
+        self.assertFalse(lista)
+        self.assertIn("ya no está en el grupo", pendientes[0])
+        fila = self.fila_seguimiento()
+        self.assertEqual((fila["lista"], fila["pendientes"]), (False, 1))
+        with self.assertRaises(flujo.ErrorFlujo):
+            flujo.cerrar_acta(self.asig, self.per, self.control)
+        cal.refresh_from_db()
+        self.assertEqual(cal.estado, Calificacion.EN_REVISION)
+        Calificacion.objects.filter(pk=cal.pk).update(estado=Calificacion.ENTERADO)
+        self.assertTrue(self.fila_seguimiento()["lista"])
+        flujo.cerrar_acta(self.asig, self.per, self.control)
+        self.assertEqual(self.cals.exclude(estado=Calificacion.DEFINITIVA).count(), 0)
+
+    def test_acta_no_se_cierra_con_el_grupo_vacio(self):
+        self.cals.update(estado=Calificacion.PUBLICADA)
+        Alumno.objects.filter(grupo=self.asig.grupo).update(grupo=self.otro)
+        self.assertEqual(len(flujo.estado_acta(self.asig, self.per)[1]), self.cals.count())
+        self.assertFalse(self.fila_seguimiento()["lista"])
+        self.cals.update(periodo=Periodo.objects.get(ciclo__activo=True, orden=3))
+        self.assertFalse(flujo.estado_acta(self.asig, self.per)[0])
+        self.assertFalse(self.fila_seguimiento()["lista"])
+
+    # ---------------------------------------------------------------- boleta
+
+    def test_boleta_y_kardex_conservan_calificaciones_al_cambiar_de_grupo(self):
+        alumno = self.cals.first().alumno
+        antes = servicios.boleta(alumno)
+        alumno.grupo = self.otro
+        alumno.save()
+        despues = servicios.boleta(alumno)
+        self.assertIsNotNone(antes["promedio_general"])
+        self.assertEqual(despues["promedio_general"], antes["promedio_general"])
+        nombres = [m["materia"] for m in despues["materias"]]
+        self.assertEqual(len(nombres), len(set(nombres)))
+        self.assertEqual(servicios.boletas_de_grupo(self.otro, [alumno])[0][1]["promedio_general"],
+                         antes["promedio_general"])
+
+        # misma materia calificada en los dos grupos: un renglón y manda el grupo actual
+        nueva, _ = Asignacion.objects.get_or_create(grupo=self.otro, materia=self.asig.materia,
+                                                    defaults={"maestro": self.asig.maestro})
+        Calificacion.objects.update_or_create(alumno=alumno, asignacion=nueva, periodo=self.per,
+                                              defaults={"valor": Decimal("5.5"), "estado": Calificacion.PUBLICADA})
+        m = [m for m in servicios.boleta(alumno)["materias"] if m["materia"] == self.asig.materia.nombre]
+        self.assertEqual(len(m), 1)
+        self.assertEqual(m[0]["promedio"], Decimal("5.5"))
+        from .views_alumno import kardex
+        materias = [f for f in kardex(alumno)["ciclos"][0]["filas"] if f["materia"] == self.asig.materia]
+        self.assertEqual(len(materias), 1)
+        self.assertEqual(materias[0]["promedio"], Decimal("5.5"))
+
+    # ---------------------------------------------------------------- correo
+
+    def publicar(self):
+        Calificacion.objects.filter(periodo=self.per).update(estado=Calificacion.CAPTURADA, notificada_en=None)
+        with self.captureOnCommitCallbacks(execute=True):
+            return flujo.publicar_periodo(self.per, None)
+
+    def notificadas(self):
+        return Calificacion.objects.filter(periodo=self.per, notificada_en__isnull=False).count()
+
+    def test_correo_caido_queda_registrado_y_se_reintenta(self):
+        with mock.patch("core.flujo.send_mail", side_effect=OSError("caído")) as envio, \
+                self.assertLogs("core", "ERROR") as registro:
+            publicadas = self.publicar()
+        self.assertEqual(envio.call_count, flujo.FALLOS_SEGUIDOS_MAXIMOS)  # no insiste con cientos
+        self.assertEqual(self.notificadas(), 0)
+        self.assertNotIn("26001@", "".join(registro.output))
+        url = reverse("seguimiento", args=[self.per.id])
+        self.assertContains(self.client.get(url), "sin avisar")
+        mail.outbox.clear()
+        self.client.post(url, {"reenviar_avisos": "1"})
+        self.assertEqual(self.notificadas(), publicadas)
+        enviados = len(mail.outbox)
+        self.assertGreater(enviados, 0)
+        self.client.post(url, {"reenviar_avisos": "1"})
+        self.assertEqual(len(mail.outbox), enviados)  # a nadie se le escribe dos veces
+        self.assertNotContains(self.client.get(url), "sin avisar")
+
+    def test_direccion_rechazada_no_detiene_a_los_demas(self):
+        import smtplib
+        real, vistos = flujo.send_mail, []
+
+        def envio(asunto, cuerpo, de, para, **k):
+            vistos.append(para[0])
+            if len(vistos) <= 5:
+                raise smtplib.SMTPRecipientsRefused({para[0]: (550, b"no existe")})
+            return real(asunto, cuerpo, de, para, **k)
+        with mock.patch("core.flujo.send_mail", side_effect=envio), self.assertLogs("core", "ERROR"):
+            self.publicar()
+        self.assertEqual(flujo.resumen_avisos(self.per)["sin_avisar"], 5)
+
+    def test_aviso_tardio_conserva_el_plazo_completo(self):
+        with mock.patch("core.flujo.send_mail", side_effect=OSError), self.assertLogs("core", "ERROR"):
+            self.publicar()
+        hace = timezone.now() - timedelta(days=30)
+        Calificacion.objects.filter(periodo=self.per).update(publicada_en=hace, vence_en=hace + timedelta(days=5))
+        flujo.enviar_avisos(self.per)
+        self.assertFalse(Calificacion.objects.filter(periodo=self.per, notificada_en__isnull=False,
+                                                     vence_en__lte=timezone.now()).exists())
+
+    @override_settings(EMAIL_BACKEND="core.correo_consola.CorreoConsola")
+    def test_sin_servidor_de_correo_nadie_queda_como_notificado(self):
+        with mock.patch("sys.stdout", __import__("io").StringIO()):
+            self.publicar()
+        self.assertEqual(self.notificadas(), 0)
+        self.assertContains(self.client.get(reverse("seguimiento", args=[self.per.id])), "no está configurado")
+
+    def test_solo_control_escolar_reenvia_avisos(self):
+        with mock.patch("core.flujo.send_mail", side_effect=OSError), self.assertLogs("core", "ERROR"):
+            self.publicar()
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.get(username="direccion"))
+        url = reverse("seguimiento", args=[self.per.id])
+        self.assertNotContains(self.client.get(url), "Enviar los avisos que faltan")
+        self.client.post(url, {"reenviar_avisos": "1"})
+        self.assertEqual(self.notificadas(), 0)
+
+    # ---------------------------------------------------------------- Excel
+
+    def leer_excel(self, preparar):
+        import io
+
+        from openpyxl import Workbook
+
+        from . import excel
+        libro = Workbook()
+        hoja = libro.active
+        hoja.append(["Matrícula", "Calificación"])
+        hoja.append([self.asig.grupo.alumnos.first().matricula, 9])
+        preparar(libro, hoja)
+        archivo = io.BytesIO()
+        libro.save(archivo)
+        return excel.leer(self.asig.maestro.usuario, archivo.getvalue(), asignacion=self.asig,
+                          periodo=Periodo.objects.get(ciclo__activo=True, orden=2))
+
+    def test_excel_con_celda_lejana_no_traba_el_servidor(self):
+        import time
+
+        def preparar(libro, hoja):
+            hoja.cell(row=1048576, column=16384, value=" ")
+        inicio = time.process_time()
+        r = self.leer_excel(preparar)
+        self.assertLess(time.process_time() - inicio, 5)  # antes: minutos
+        self.assertEqual([str(x["valor"]) for x in r[0]["renglones"] if x["valor"] not in ("", None)][:1], ["9.0"])
+
+    def test_excel_lee_una_vez_cada_materia_aunque_se_repita(self):
+        per = Periodo.objects.get(ciclo__activo=True, orden=2)
+
+        def preparar(libro, hoja):
+            oculta = libro.create_sheet("_sistema")
+            oculta.append(["hoja", "asignacion", "periodo"])
+            for _ in range(1000):
+                oculta.append([hoja.title, self.asig.id, per.id])
+        self.assertEqual(len(self.leer_excel(preparar)), 1)
+
+    # ---------------------------------------------------------------- cuentas de alumnos
+
+    def test_cambio_de_datos_deja_antes_y_despues_y_avisa_al_correo_anterior(self):
+        alumno = self.cals.first().alumno
+        u = alumno.usuario
+        u.email = "anterior@upn.mx"
+        u.save()
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("gestion_ficha_alumno", args=[alumno.id]), {
+                "accion": "datos", "nombre": u.first_name, "apellidos": u.last_name, "correo": "nuevo@otro.mx",
+                "curp": "CURPDEPRUEBA000000"})
+        e = BitacoraEvento.objects.filter(accion="alumno_datos").latest("id")
+        self.assertEqual(e.datos["correo"], {"antes": "anterior@upn.mx", "ahora": "nuevo@otro.mx"})
+        self.assertEqual(e.datos["curp"], "modificado")
+        self.assertNotIn("nombre", e.datos)
+        self.assertEqual([m.to for m in mail.outbox], [["anterior@upn.mx"]])
+        self.assertNotIn("nuevo@otro.mx", mail.outbox[0].body)
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.get(username="direccion"))
+        self.assertContains(self.client.get(reverse("gestion_bitacora")), "anterior@upn.mx → nuevo@otro.mx")
+
+    def test_importar_alumnos_tambien_registra_y_avisa(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        alumno = self.cals.first().alumno
+        u, g = alumno.usuario, alumno.grupo
+        u.email = "anterior@upn.mx"
+        u.save()
+        mail.outbox.clear()
+        csv = (f"matricula,nombre,apellidos,grado,grupo,correo\n"
+               f"{alumno.matricula},{u.first_name},{u.last_name},{g.grado},{g.letra},nuevo@otro.mx\n")
+        for _ in range(2):  # la segunda vez no cambia nada: no hay evento ni aviso
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse("importar_alumnos"), {"archivo": SimpleUploadedFile("a.csv", csv.encode())})
+        eventos = BitacoraEvento.objects.filter(accion="alumno_datos", objeto=f"alumno:{alumno.matricula}")
+        self.assertEqual([e.datos for e in eventos], [{"correo": {"antes": "anterior@upn.mx", "ahora": "nuevo@otro.mx"}}])
+        self.assertEqual([m.to for m in mail.outbox], [["anterior@upn.mx"]])
+
+
 class PruebasContrasenas(TestCase):
     def test_nuevas_con_argon2id_ligero(self):
         from django.contrib.auth.hashers import make_password

@@ -16,7 +16,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
-from .flujo import _correo, guardar_historial, objeto_cal, registrar_evento, sumar_dias_habiles
+from .flujo import _correo, _correo_de_calificacion, guardar_historial, objeto_cal, registrar_evento, sumar_dias_habiles
 from .models import Calificacion, Prorroga, RolPersonal
 from .roles import puede
 
@@ -116,14 +116,14 @@ def corregir(cal, usuario, valor, faltas, prorroga):
     cal.estado = C.PUBLICADA          # el alumno debe volver a dar su enterado
     cal.publicada_en = ahora
     cal.vence_en = sumar_dias_habiles(ahora, cal.periodo.dias_enterado)
+    cal.notificada_en = cal.vista_en = None  # el aviso anterior era de la otra calificación
     cal.capturada_por = usuario
     cal.save()
     guardar_historial(cal, usuario, f"Corrección con prórroga: {prorroga.motivo[:180]}")
     registrar_evento(usuario, "correccion_prorroga", objeto_cal(cal),
                      {"anterior": str(anterior), "nueva": str(valor), "version": cal.version, "prorroga": prorroga.id})
-    correo = cal.alumno.usuario.email
     texto = (f"Tu calificación de {cal.asignacion.materia} ({cal.periodo.nombre}) cambió de {anterior} a {valor}.\n"
              f"Tu docente la corrigió con autorización de control escolar.\n\n"
              f"Revísala y da tu enterado (o pide revisión) antes del {timezone.localtime(cal.vence_en):%d/%m/%Y}.\n")
-    transaction.on_commit(lambda: _correo(correo, "Tu calificación fue corregida", texto))
+    transaction.on_commit(lambda: _correo_de_calificacion(cal, "Tu calificación fue corregida", texto))
     return cal

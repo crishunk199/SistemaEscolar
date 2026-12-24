@@ -15,14 +15,18 @@ Ninguna calificación llega a DEFINITIVA sin una de estas evidencias:
 """
 import hashlib
 import json
+import logging
 import secrets
+import smtplib
+import threading
 import uuid
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
-from django.core.mail import send_mail
-from django.db import transaction
+from django.core.cache import cache
+from django.core.mail import get_connection, send_mail
+from django.db import connection, transaction
 from django.utils import timezone
 
 from .roles import puede
@@ -32,6 +36,7 @@ from .models import (
 )
 
 C = Calificacion
+log = logging.getLogger("core")
 
 
 class ErrorFlujo(Exception):
@@ -63,13 +68,51 @@ def ip_de(request):
     return ip_real(request)
 
 
+def correo_configurado():
+    """False si los correos solo se imprimen en la consola del servidor (no hay ESCUELA_SMTP_SERVIDOR)."""
+    return settings.EMAIL_BACKEND != "core.correo_consola.CorreoConsola"
+
+
+def _registrar_correo_fallido(destinatario, error):
+    # sin el asunto ni el texto del error: pueden llevar el código de confirmación o la dirección completa
+    codigo = getattr(error, "smtp_code", "")
+    log.error("No se pudo enviar un correo a %s: %s %s", enmascarar(destinatario), type(error).__name__, codigo)
+
+
 def _correo(destinatario, asunto, cuerpo):
     if not destinatario:
         return False
     try:
         return send_mail(f"[{settings.NOMBRE_ESCUELA}] {asunto}", cuerpo, None, [destinatario]) > 0
-    except Exception:  # un correo caído no debe tumbar la operación
+    except Exception as e:  # un correo caído no debe tumbar la operación, pero sí quedar registrado
+        _registrar_correo_fallido(destinatario, e)
         return False
+
+
+def _correo_de_calificacion(cal, asunto, cuerpo):
+    """Avisa al alumno de un cambio en su calificación y anota la notificación solo si el correo salió."""
+    if _correo(cal.alumno.usuario.email, asunto, cuerpo) and correo_configurado():
+        Calificacion.objects.filter(pk=cal.pk, publicada_en=cal.publicada_en).update(notificada_en=timezone.now())
+
+
+def en_segundo_plano(funcion, *args):
+    """Corre una tarea larga (muchos correos) sin dejar esperando a quien usa la página."""
+    def tarea():
+        try:
+            funcion(*args)
+        except Exception:
+            log.exception("Falló una tarea en segundo plano: %s", funcion.__name__)
+
+    if not settings.AVISOS_EN_SEGUNDO_PLANO:
+        return tarea()
+
+    def en_hilo():
+        try:
+            tarea()
+        finally:
+            connection.close()  # cada hilo abre su propia conexión a la base
+
+    threading.Thread(target=en_hilo, name=funcion.__name__).start()
 
 
 # ------------------------------------------------------------------ bitácora encadenada
@@ -112,31 +155,120 @@ def guardar_historial(cal, usuario, motivo=""):
 # ------------------------------------------------------------------ publicación
 
 def publicar_periodo(periodo, actor=None):
-    """Pasa a PUBLICADA todo lo CAPTURADA del periodo, arranca el plazo y avisa por correo a cada alumno."""
+    """Pasa a PUBLICADA todo lo CAPTURADA del periodo, arranca el plazo y avisa por correo a cada alumno.
+    Los correos salen después, en segundo plano: su resultado se ve en «Enterados y actas»."""
     ahora = timezone.now()
     vence = sumar_dias_habiles(ahora, periodo.dias_enterado)
     cals = list(Calificacion.objects.filter(periodo=periodo, estado=C.CAPTURADA)
                 .select_related("alumno__usuario", "asignacion__materia"))
     if not cals:
         return 0
-    por_alumno = {}
     with transaction.atomic():
         for cal in cals:
             cal.estado, cal.publicada_en, cal.vence_en = C.PUBLICADA, ahora, vence
             cal.save(update_fields=["estado", "publicada_en", "vence_en", "actualizada"])
             guardar_historial(cal, actor, "Publicada")
-            por_alumno.setdefault(cal.alumno, []).append(cal)
         registrar_evento(actor, "publicar", f"periodo:{periodo.id} {periodo}",
                          {"calificaciones": len(cals), "vence": vence.isoformat()})
-    for alumno, lista in por_alumno.items():
-        materias = "\n".join(f"  - {c.asignacion.materia}" for c in lista)
-        enviado = _correo(alumno.usuario.email, "Tienes calificaciones publicadas", (
-            f"Hola {alumno.usuario.first_name}:\n\nSe publicaron tus calificaciones del {periodo.nombre}:\n{materias}\n\n"
-            f"Entra al portal para consultarlas y dar tu ENTERADO o pedir REVISIÓN a más tardar el "
-            f"{timezone.localtime(vence):%d/%m/%Y}.\n"))
-        if enviado:
-            Calificacion.objects.filter(id__in=[c.id for c in lista]).update(notificada_en=timezone.now())
+        transaction.on_commit(lambda: en_segundo_plano(enviar_avisos, periodo))
     return len(cals)
+
+
+# ------------------------------------------------------------------ avisos por correo de la publicación
+
+AVISO_SIN_CORREO = ("El correo del sistema no está configurado: a los alumnos NO les llegó ningún aviso. "
+                    "Avísales por otro medio.")
+FALLOS_SEGUIDOS_MAXIMOS = 3  # si el servidor de correo no responde, no se insiste con cientos de alumnos
+
+
+def _sin_avisar(periodo):
+    """Calificaciones que esperan el enterado de un alumno al que no se le ha podido avisar por correo."""
+    return Calificacion.objects.filter(periodo=periodo, estado=C.PUBLICADA, notificada_en__isnull=True,
+                                       alumno__activo=True)
+
+
+def resumen_avisos(periodo):
+    """Cuántos alumnos están avisados, sin avisar o sin correo registrado, para «Enterados y actas»."""
+    pendientes = _sin_avisar(periodo)
+    return {
+        "configurado": correo_configurado(),
+        "enviando": bool(cache.get(f"avisos:{periodo.pk}")),
+        "avisados": Calificacion.objects.filter(periodo=periodo, notificada_en__isnull=False)
+                    .values("alumno").distinct().count(),
+        "sin_avisar": pendientes.exclude(alumno__usuario__email="").values("alumno").distinct().count(),
+        "sin_correo": pendientes.filter(alumno__usuario__email="").values("alumno").distinct().count(),
+    }
+
+
+def enviar_avisos(periodo):
+    """
+    Avisa por correo a los alumnos con calificaciones publicadas que aún no han sido notificados.
+    Se puede repetir sin riesgo: a quien ya se le avisó no se le vuelve a escribir. Solo se anota la
+    notificación (evidencia para el enterado tácito) cuando el servidor de correo aceptó el mensaje.
+    Devuelve {"enviados", "fallidos"} o None si ya había otro envío de este periodo en curso.
+    """
+    candado = f"avisos:{periodo.pk}"
+    if not cache.add(candado, True, 120):
+        return None
+    enviados = fallidos = seguidos = 0
+    intentados = set()
+    servidor = get_connection()
+    try:
+        while seguidos < FALLOS_SEGUIDOS_MAXIMOS:
+            por_alumno = {}
+            for c in (_sin_avisar(periodo).exclude(alumno__usuario__email="").exclude(pk__in=intentados)
+                      .select_related("alumno__usuario", "asignacion__materia")):
+                por_alumno.setdefault(c.alumno_id, []).append(c)
+                intentados.add(c.pk)
+            if not por_alumno:
+                break  # la vuelta extra recoge lo que se publicó mientras se enviaban los primeros
+            for lista in por_alumno.values():
+                cache.set(candado, True, 120)
+                try:
+                    _avisar_publicacion(periodo, lista, servidor)
+                    enviados, seguidos = enviados + 1, 0
+                except Exception as e:
+                    fallidos += 1
+                    _registrar_correo_fallido(lista[0].alumno.usuario.email, e)
+                    if isinstance(e, smtplib.SMTPRecipientsRefused):
+                        continue  # solo falla esa dirección; el servidor de correo sí funciona
+                    seguidos += 1
+                    try:
+                        servidor.close()
+                    except Exception:
+                        log.debug("La conexión de correo ya estaba cerrada")
+                    servidor = get_connection()
+                    if seguidos >= FALLOS_SEGUIDOS_MAXIMOS:
+                        log.error("Se detuvo el envío de avisos de %s: el servidor de correo no responde o "
+                                  "rechaza los mensajes. Reintenta desde «Enterados y actas».", periodo)
+                        break
+    finally:
+        try:
+            servidor.close()
+        except Exception:
+            log.debug("La conexión de correo ya estaba cerrada")
+        cache.delete(candado)
+    registrar_evento(None, "avisos_correo", f"periodo:{periodo.pk} {periodo}",
+                     {"alumnos_avisados": enviados if correo_configurado() else 0, "fallidos": fallidos,
+                      "correo_configurado": correo_configurado()})
+    return {"enviados": enviados, "fallidos": fallidos}
+
+
+def _avisar_publicacion(periodo, lista, servidor):
+    alumno = lista[0].alumno
+    ahora = timezone.now()
+    vence = max(c.vence_en or ahora for c in lista)
+    if any(c.publicada_en and timezone.localdate(c.publicada_en) < timezone.localdate(ahora) for c in lista):
+        # el aviso sale tarde: el alumno conserva su plazo completo a partir de hoy
+        vence = max(vence, sumar_dias_habiles(ahora, periodo.dias_enterado))
+    servidor.open()  # si ya está abierta no hace nada: una sola conexión para todos los alumnos
+    materias = "\n".join(f"  - {c.asignacion.materia}" for c in lista)
+    send_mail(f"[{settings.NOMBRE_ESCUELA}] Tienes calificaciones publicadas", (
+        f"Hola {alumno.usuario.first_name}:\n\nSe publicaron tus calificaciones del {periodo.nombre}:\n{materias}\n\n"
+        f"Entra al portal para consultarlas y dar tu ENTERADO o pedir REVISIÓN a más tardar el "
+        f"{timezone.localtime(vence):%d/%m/%Y}.\n"), None, [alumno.usuario.email], connection=servidor)
+    if correo_configurado():
+        _sin_avisar(periodo).filter(pk__in=[c.pk for c in lista]).update(notificada_en=timezone.now(), vence_en=vence)
 
 
 # ------------------------------------------------------------------ códigos de verificación
@@ -308,11 +440,12 @@ def responder_revision(sol, usuario, accion, respuesta, nuevo_valor=None):
     cal.estado = C.PUBLICADA
     cal.publicada_en = timezone.now()
     cal.vence_en = sumar_dias_habiles(cal.publicada_en, cal.periodo.dias_enterado)
+    cal.notificada_en = cal.vista_en = None  # el aviso anterior no prueba que conozca esta respuesta
     cal.save()
     guardar_historial(cal, usuario, f"Revisión {sol.get_estado_display().lower()}: {respuesta}")
     registrar_evento(usuario, "revision_" + sol.estado.lower(), objeto_cal(cal),
                      {"solicitud": sol.id, "anterior": anterior, "nueva": cal.valor, "version": cal.version})
-    transaction.on_commit(lambda: _correo(cal.alumno.usuario.email, "Respuesta a tu solicitud de revisión", (
+    transaction.on_commit(lambda: _correo_de_calificacion(cal, "Respuesta a tu solicitud de revisión", (
         f"Tu docente respondió tu solicitud sobre {cal.asignacion.materia}.\nCalificación: {cal.valor}\n"
         f"Respuesta: {sol.respuesta}\n\nEntra al portal para dar tu enterado o, si sigues inconforme, "
         f"pedir que lo revise coordinación, antes del {timezone.localtime(cal.vence_en):%d/%m/%Y}.\n")))
@@ -414,15 +547,22 @@ def aplicar_plazos(ahora=None):
 # ------------------------------------------------------------------ acta y rectificación
 
 def estado_acta(asignacion, periodo):
-    """(lista_para_cerrar, pendientes) donde pendientes es una lista de textos."""
+    """(lista_para_cerrar, pendientes) donde pendientes es una lista de textos.
+    Cuenta a los alumnos del grupo y también a quien ya cambió de grupo o de ciclo pero tiene calificación aquí."""
     pendientes = []
-    cals = {c.alumno_id: c for c in Calificacion.objects.filter(asignacion=asignacion, periodo=periodo)}
+    cals = {c.alumno_id: c for c in Calificacion.objects.filter(
+        asignacion=asignacion, periodo=periodo, alumno__activo=True).select_related("alumno__usuario")}
+    if not cals:
+        return False, ["No hay calificaciones en esta acta"]
     for al in Alumno.objects.filter(grupo=asignacion.grupo, activo=True).select_related("usuario"):
-        c = cals.get(al.id)
+        c = cals.pop(al.id, None)
         if not c:
             pendientes.append(f"{al.nombre_completo}: sin calificación")
         elif c.estado not in C.LISTAS_PARA_CIERRE:
             pendientes.append(f"{al.nombre_completo}: {c.get_estado_display()}")
+    for c in cals.values():  # los que ya no están en el grupo
+        if c.estado not in C.LISTAS_PARA_CIERRE:
+            pendientes.append(f"{c.alumno.nombre_completo} (ya no está en el grupo): {c.get_estado_display()}")
     return not pendientes, pendientes
 
 

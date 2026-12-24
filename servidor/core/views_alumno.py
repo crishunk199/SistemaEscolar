@@ -96,17 +96,23 @@ def calificaciones(request):
 
 
 def kardex(alumno):
-    """Historial académico completo: todos los ciclos, publicados, agrupados por ciclo y materia."""
+    """Historial académico completo: todos los ciclos, publicados, agrupados por ciclo y materia.
+    Quien cambió de grupo a mitad del ciclo tiene la misma materia en dos grupos: va en un solo renglón."""
     ciclos = OrderedDict()
-    for c in _visibles(alumno).order_by("-periodo__ciclo__nombre", "asignacion__materia__nombre", "periodo__orden"):
+    cals = sorted(_visibles(alumno).order_by("-periodo__ciclo__nombre", "asignacion__materia__nombre", "periodo__orden"),
+                  key=lambda c: c.asignacion.grupo_id == alumno.grupo_id)  # al final, y por eso manda, el grupo actual
+    cals.sort(key=lambda c: c.asignacion.materia.nombre)
+    cals.sort(key=lambda c: c.periodo.ciclo.nombre, reverse=True)
+    for c in cals:
         ciclo = c.periodo.ciclo
         bloque = ciclos.setdefault(ciclo.id, {"ciclo": ciclo, "periodos": OrderedDict(), "materias": OrderedDict(),
                                               "grupo": c.asignacion.grupo})
+        if c.asignacion.grupo_id == alumno.grupo_id:
+            bloque["grupo"] = c.asignacion.grupo
         bloque["periodos"].setdefault(c.periodo_id, c.periodo)
-        m = bloque["materias"].setdefault(c.asignacion_id, {"materia": c.asignacion.materia, "docente":
-                                                            c.asignacion.maestro, "cals": {}, "faltas": 0})
+        m = bloque["materias"].setdefault(c.asignacion.materia_id, {"materia": c.asignacion.materia, "cals": {}})
+        m["docente"] = c.asignacion.maestro
         m["cals"][c.periodo_id] = c
-        m["faltas"] += c.faltas
     resultado, promedios_ciclo = [], []
     for bloque in ciclos.values():
         periodos = sorted(bloque["periodos"].values(), key=lambda p: p.orden)
@@ -125,7 +131,8 @@ def kardex(alumno):
                 situacion = "Acreditada" if prom >= 6 else "No acreditada"
             if prom is not None:
                 proms.append(prom)
-            filas.append({**m, "celdas": [m["cals"].get(p.id) for p in periodos], "promedio": prom,
+            filas.append({**m, "faltas": sum(c.faltas for c in m["cals"].values()),
+                          "celdas": [m["cals"].get(p.id) for p in periodos], "promedio": prom,
                           "situacion": situacion, "definitivo": definitivo})
         prom_ciclo = (sum(proms) / len(proms)).quantize(Decimal("0.1")) if proms else None
         if prom_ciclo is not None:

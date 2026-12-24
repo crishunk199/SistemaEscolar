@@ -295,19 +295,28 @@ def _periodos_boleta(grupo, solo_publicadas):
 
 
 def _calificaciones_boleta(solo_publicadas, periodos, **filtro):
-    qs = Calificacion.objects.filter(periodo__in=periodos, **filtro)
+    qs = Calificacion.objects.filter(periodo__in=periodos, **filtro).select_related(
+        "asignacion__materia", "asignacion__maestro__usuario")
     if solo_publicadas:
         qs = qs.exclude(estado=Calificacion.CAPTURADA)  # lo capturado después de publicar espera nueva publicación
     return qs
 
 
 def _armar_boleta(periodos, asignaciones, califs):
-    """califs: {(asignacion_id, periodo_id): Calificacion} de UN alumno."""
+    """asignaciones: las del grupo actual. califs: calificaciones de UN alumno en el ciclo, también las de
+    otro grupo si lo cambiaron: la misma materia queda en un solo renglón y, si un periodo está calificado
+    en los dos grupos, cuenta la del actual."""
+    actuales = {a.id for a in asignaciones}
+    renglones = {a.materia_id: a for a in asignaciones}
+    por_celda = {}
+    for c in sorted(califs, key=lambda c: (c.asignacion_id in actuales, c.asignacion_id)):
+        renglones.setdefault(c.asignacion.materia_id, c.asignacion)
+        por_celda[(c.asignacion.materia_id, c.periodo_id)] = c
     materias, promedios = [], []
-    for asig in asignaciones:
+    for asig in sorted(renglones.values(), key=lambda a: (a.id not in actuales, a.materia.nombre)):
         celdas, valores, faltas = [], [], 0
         for p in periodos:
-            c = califs.get((asig.id, p.id))
+            c = por_celda.get((asig.materia_id, p.id))
             celdas.append(c)
             if c:
                 valores.append(c.valor)
@@ -336,8 +345,7 @@ def boleta(alumno, solo_publicadas=True):
     if not grupo:
         return {"periodos": [], "materias": [], "promedio_general": None}
     periodos = _periodos_boleta(grupo, solo_publicadas)
-    califs = {(c.asignacion_id, c.periodo_id): c
-              for c in _calificaciones_boleta(solo_publicadas, periodos, alumno=alumno)}
+    califs = _calificaciones_boleta(solo_publicadas, periodos, alumno=alumno)
     return _armar_boleta(periodos, _asignaciones_boleta(grupo), califs)
 
 
@@ -347,5 +355,5 @@ def boletas_de_grupo(grupo, alumnos, solo_publicadas=True):
     asignaciones = _asignaciones_boleta(grupo)
     por_alumno = {}
     for c in _calificaciones_boleta(solo_publicadas, periodos, alumno__in=alumnos):
-        por_alumno.setdefault(c.alumno_id, {})[(c.asignacion_id, c.periodo_id)] = c
-    return [(a, _armar_boleta(periodos, asignaciones, por_alumno.get(a.id, {}))) for a in alumnos]
+        por_alumno.setdefault(c.alumno_id, []).append(c)
+    return [(a, _armar_boleta(periodos, asignaciones, por_alumno.get(a.id, []))) for a in alumnos]

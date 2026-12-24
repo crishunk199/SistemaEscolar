@@ -14,6 +14,7 @@ from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from .alumnos import avisar_cambios_de_correo, datos_alumno, registrar_cambio_alumno
 from .flujo import registrar_evento
 from .models import Alumno, Calificacion, CicloEscolar, Grupo, Maestro, Periodo
 from .roles import es_personal, es_root, requiere
@@ -182,6 +183,7 @@ def importar_alumnos(request):
             return redirect("importar_alumnos")
 
         credenciales, creados, actualizados, errores = [], 0, 0, []
+        avisos = []  # a los correos anteriores de quienes cambiaron de correo
         with transaction.atomic():
             for i, fila in enumerate(lector, start=2):
                 fila = {k: (v or "").strip() for k, v in fila.items() if k}
@@ -197,7 +199,8 @@ def importar_alumnos(request):
                     ciclo=ciclo, grado=grado, letra=fila["grupo"].upper() or "A",
                     defaults={"turno": "Matutino"},
                 )
-                alumno = Alumno.objects.filter(matricula=mat).select_related("usuario").first()
+                alumno = Alumno.objects.filter(matricula=mat).select_related("usuario", "grupo__ciclo").first()
+                antes = datos_alumno(alumno) if alumno else None
                 if alumno:
                     u = alumno.usuario
                     actualizados += 1
@@ -225,7 +228,10 @@ def importar_alumnos(request):
                 alumno.telefono_tutor = fila.get("telefono_tutor", alumno.telefono_tutor)
                 alumno.activo = True
                 alumno.save()
+                if antes:
+                    avisos.append(registrar_cambio_alumno(alumno, antes, request.user))
 
+        avisar_cambios_de_correo(avisos)
         request.session["credenciales"] = credenciales
         for e in errores:
             messages.error(request, e)

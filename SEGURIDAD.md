@@ -45,6 +45,12 @@ Las pruebas `PruebasSeguridad` en `servidor/core/tests.py` repiten cada ataque; 
 - **Capturas sin internet**: el programa manda la hora de la captura; si la calificación cambió en el
   sistema después de esa hora, el servidor no la sobrescribe y el programa avisa y guarda una copia.
 - **Excel**: antes de abrirlo se revisa su tamaño descomprimido (bomba zip) y se lee con `defusedxml`.
+  Solo se recorren las primeras 2,000 filas y 50 columnas de cada hoja: una celda perdida muy lejos no traba el servidor.
+- **Actas**: no se cierran mientras falte el enterado de un alumno que cambió de grupo o de ciclo.
+- **Correos que fallan**: quedan en el registro de errores (sin el código ni la dirección completa) y el alumno no se
+  marca como notificado, así que no cuenta para el enterado tácito.
+- **Datos de alumnos**: la bitácora guarda el antes y el después de nombre, grupo y correo (de CURP y tutor, solo que
+  cambiaron). Si cambia el correo se avisa al anterior. Esto deja evidencia; no impide que control escolar lo cambie.
 - **Parámetros inválidos en la URL** (`?asignacion=abc`) ya no provocan errores 500 (5 lugares corregidos).
 - **Rendimiento**: páginas comprimidas con gzip; CSS, JS, letras e íconos servidos por WhiteNoise
   comprimidos y con caché de un año (nombres con huella). Boletas de un grupo: de 3 consultas por alumno

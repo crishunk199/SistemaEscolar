@@ -13,6 +13,7 @@ Una celda vacía en Excel significa «no cambiar», nunca «borrar».
 import io
 import zipfile
 from decimal import Decimal
+from xml.etree.ElementTree import ParseError
 
 from django.conf import settings
 
@@ -23,8 +24,12 @@ HOJA_SISTEMA = "_sistema"
 FILA_ENCABEZADO = 4
 COLUMNAS = ["id", "Matrícula", "Alumno", "Calificación", "Faltas", "Observaciones", "Estado"]
 TAMANO_MAXIMO = 2 * 1024 * 1024
-TAMANO_DESCOMPRIMIDO_MAXIMO = 50 * 1024 * 1024  # holgado: un libro con todos los grupos pesa unos cuantos MB
+TAMANO_DESCOMPRIMIDO_MAXIMO = 20 * 1024 * 1024  # holgado: un libro con todos los grupos pesa unos cuantos MB
 PIEZAS_MAXIMAS = 500
+# Hasta dónde se lee cada hoja. Una celda suelta muy abajo o muy a la derecha (basta un formato aplicado por
+# accidente) haría recorrer millones de celdas vacías y trabaría el servidor.
+FILAS_MAXIMAS = 2000
+COLUMNAS_MAXIMAS = 50
 
 
 class ErrorExcel(Exception):
@@ -121,7 +126,7 @@ def _encabezados(ws):
     claves = {"matricula": "matricula", "matrícula": "matricula", "id": "id", "calificacion": "valor",
               "calificación": "valor", "calif": "valor", "faltas": "faltas", "observaciones": "observaciones",
               "obs": "observaciones"}
-    for n, fila in enumerate(ws.iter_rows(min_row=1, max_row=12, values_only=True), start=1):
+    for n, fila in enumerate(ws.iter_rows(min_row=1, max_row=12, max_col=COLUMNAS_MAXIMAS, values_only=True), start=1):
         mapa = {}
         for col, v in enumerate(fila):
             k = claves.get(_texto(v).lower())
@@ -149,7 +154,8 @@ def _abrir(contenido):
     if len(piezas) > PIEZAS_MAXIMAS or descomprimido > TAMANO_DESCOMPRIMIDO_MAXIMO:
         raise ErrorExcel("El archivo de Excel es demasiado grande. Usa la plantilla del sistema.")
     try:
-        return load_workbook(io.BytesIO(contenido), data_only=True)
+        # read_only: lee fila por fila y se detiene donde se le pide, sin armar todas las celdas en memoria
+        return load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
     except Exception:
         raise ErrorExcel("No se pudo leer el archivo de Excel. ¿Está dañado o protegido con contraseña?")
 
@@ -160,12 +166,22 @@ def leer(user, contenido, periodo=None, asignacion=None):
     {asignacion, periodo, hoja, renglones: [{alumno_id, matricula, nombre, valor, faltas, observaciones,
      estado: nuevo|cambio|igual|error|bloqueada, mensaje}], resumen}
     """
-    libro = _abrir(contenido)
+    try:
+        return _leer_libro(user, _abrir(contenido), periodo, asignacion)
+    except ErrorExcel:
+        raise
+    except (ParseError, zipfile.BadZipFile, LookupError, ValueError, TypeError, ArithmeticError):
+        # como se lee fila por fila, el daño de una hoja aparece hasta que se llega a ella
+        raise ErrorExcel("No se pudo leer el archivo de Excel. ¿Está dañado o protegido con contraseña?")
+
+
+def _leer_libro(user, libro, periodo, asignacion):
     mias = {a.id: a for a in asignaciones_de(user)}
     destinos = []  # (hoja, asignacion, periodo)
+    ya = set()  # cada materia y periodo se lee una sola vez, aunque la hoja oculta la repita
     if HOJA_SISTEMA in libro.sheetnames:
         from .models import Periodo
-        for fila in libro[HOJA_SISTEMA].iter_rows(min_row=2, values_only=True):
+        for fila in libro[HOJA_SISTEMA].iter_rows(min_row=2, max_row=FILAS_MAXIMAS, max_col=4, values_only=True):
             if not fila or not fila[0]:
                 continue
             try:
@@ -180,7 +196,8 @@ def leer(user, contenido, periodo=None, asignacion=None):
                 raise ErrorExcel(f"La hoja «{fila[0]}» es de un periodo que ya no existe.")
             if asignacion and asig.id != asignacion.id:
                 continue  # subida desde la pantalla de un solo grupo: solo esa hoja
-            if fila[0] in libro.sheetnames:
+            if fila[0] in libro.sheetnames and (a_id, p_id) not in ya:
+                ya.add((a_id, p_id))
                 destinos.append((libro[fila[0]], asig, per))
     else:
         if not (periodo and asignacion):
@@ -200,7 +217,7 @@ def leer(user, contenido, periodo=None, asignacion=None):
         actuales = {f["alumno_id"]: f for f in lista_captura(asig, per, user)}
         por_matricula = {f["matricula"].lower(): f for f in actuales.values()}
         renglones, vistos = [], set()
-        for fila in ws.iter_rows(min_row=n_enc + 1, values_only=True):
+        for fila in ws.iter_rows(min_row=n_enc + 1, max_row=FILAS_MAXIMAS, max_col=COLUMNAS_MAXIMAS, values_only=True):
             def celda(k):
                 i = mapa.get(k)
                 return fila[i] if i is not None and i < len(fila) else None
