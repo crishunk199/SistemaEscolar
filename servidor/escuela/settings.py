@@ -149,6 +149,9 @@ if os.environ.get("ESCUELA_SMTP_SERVIDOR"):
     EMAIL_TIMEOUT = 15
 else:
     EMAIL_BACKEND = "core.correo_consola.CorreoConsola"
+# Los avisos de publicación (uno por alumno) salen en un hilo aparte para no dejar esperando a control escolar.
+# Con los comandos de manage.py (salvo runserver) se envían en el momento, antes de que el comando termine.
+AVISOS_EN_SEGUNDO_PLANO = "runserver" in sys.argv or Path(sys.argv[0] or ".").name != "manage.py"
 DEFAULT_FROM_EMAIL = os.environ.get("ESCUELA_CORREO_REMITENTE", "calificaciones@localhost")
 
 # Límite de intentos fallidos de contraseña

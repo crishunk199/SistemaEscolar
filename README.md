@@ -212,6 +212,8 @@ Capturada ─publicar─► Publicada ─(alumno: contraseña + código al corre
    ESCUELA_SMTP_CONTRASENA=contraseña-de-aplicación
    ESCUELA_CORREO_REMITENTE=calificaciones@tuuniversidad.edu.mx
    ```
+   Los avisos de publicación salen en segundo plano. En *Enterados y actas* se ve a cuántos alumnos se avisó, cuántos
+   faltan o no tienen correo, y el botón **Enviar los avisos que faltan** por si el servidor de correo falló.
 3. **Revisión diaria de plazos** (aplica tácitos y detecta vencidos):
    Linux `5 0 * * * cd /opt/SistemaEscolar/servidor && venv/bin/python manage.py aplicar_plazos`;
    Windows: Programador de tareas con `venv\Scripts\python manage.py aplicar_plazos`.

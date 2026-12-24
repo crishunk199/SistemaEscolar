@@ -20,6 +20,15 @@
     <input type="search" class="form-control" placeholder="Filtrar materia, grupo o docente" data-filtrar="#tabla-materias" aria-label="Filtrar"></div>
 </div>
 <div id="seccion-materias" data-autorefresco="60" data-marca-hora="#hora-act">
+{% if periodo.publicado %}
+<div class="tarjeta{% if avisos.sin_avisar or avisos.sin_correo %} aviso{% endif %}" id="avisos-correo"><strong>Avisos por correo:</strong>
+  {{ avisos.avisados }} alumno{{ avisos.avisados|pluralize }} avisado{{ avisos.avisados|pluralize }}{% if avisos.sin_avisar %} · <strong>{{ avisos.sin_avisar }} sin avisar</strong>{% endif %}{% if avisos.sin_correo %} · <strong>{{ avisos.sin_correo }} sin correo registrado</strong> (agrégalo en su ficha){% endif %}
+  {% if not avisos.configurado %}<div>El correo del sistema no está configurado: los alumnos no reciben avisos.</div>
+  {% elif avisos.enviando %}<div>Enviando avisos…</div>
+  {% elif avisos.sin_avisar and P.publicar_calificaciones %}
+  <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="reenviar_avisos" value="1"><button class="btn btn-sm btn-primary">Enviar los avisos que faltan</button>
+    <span class="sutil">Quien reciba el aviso tarde conserva su plazo completo desde hoy.</span></form>{% endif %}</div>
+{% endif %}
 <div class="tabla-scroll"><table id="tabla-materias">
 <thead><tr><th>Materia · grupo</th><th class="num">Esperando enterado</th><th class="num">Enterado</th><th class="num">Tácito</th><th class="num">En revisión</th><th class="num">Escaladas</th><th>Acta</th></tr></thead>
 <tbody>{% for f in filas %}

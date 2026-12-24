@@ -18,6 +18,7 @@ from .models import (
     Materia, Periodo, RolPersonal, SolicitudRevision, Tramite,
 )
 from .roles import DESCRIPCION, ROLES, nombres_roles, puede, requiere
+from .alumnos import avisar_cambios_de_correo, datos_alumno, registrar_cambio_alumno
 from .servicios import boleta
 
 User = get_user_model()
@@ -248,6 +249,7 @@ def ficha_alumno(request, alumno_id):
         accion = request.POST.get("accion")
         if accion == "datos":
             u = alumno.usuario
+            antes = datos_alumno(alumno)
             u.first_name = request.POST.get("nombre", u.first_name).strip()[:150]
             u.last_name = request.POST.get("apellidos", u.last_name).strip()[:150]
             u.email = request.POST.get("correo", u.email).strip().lower()[:254]
@@ -259,7 +261,7 @@ def ficha_alumno(request, alumno_id):
             if grupo:
                 alumno.grupo = grupo
             alumno.save()
-            registrar_evento(request.user, "alumno_datos", f"alumno:{alumno.matricula}", {})
+            avisar_cambios_de_correo([registrar_cambio_alumno(alumno, antes, request.user)])
             messages.success(request, "Datos actualizados.")
         elif accion in ("activar", "baja"):
             alumno.activo = accion == "activar"
@@ -347,10 +349,13 @@ def periodos(request):
                 p.publicado = True
                 p.save()  # al publicar arranca el plazo de enterado y se avisa a los alumnos
                 registrar_evento(request.user, "periodo_publicar", f"periodo:{p.id}", {})
-                messages.success(request, f"{p.nombre} publicado: los alumnos ya ven sus calificaciones.")
+                messages.success(request, f"{p.nombre} publicado: los alumnos ya ven sus calificaciones. "
+                                          "Revisa en «Enterados y actas» si los avisos por correo salieron.")
             else:
                 n = flujo.publicar_periodo(p, request.user)
                 messages.success(request, f"Se publicaron {n} calificaciones nuevas del {p.nombre}.")
+            if not flujo.correo_configurado():
+                messages.error(request, flujo.AVISO_SIN_CORREO)
         elif accion == "plazos":
             try:
                 p.dias_enterado = max(1, min(int(request.POST.get("dias_enterado")), 30))

@@ -6,7 +6,7 @@
   {% if integridad.0 %}<span class="etiqueta ok"><i class="bi bi-shield-check me-1"></i>{{ integridad.1 }} eventos · cadena íntegra</span>{% else %}<span class="etiqueta revision"><i class="bi bi-shield-exclamation me-1"></i>ALTERADA en el evento {{ integridad.2 }}</span>{% endif %}</div>
 <form method="get" class="input-group mb-3" style="max-width:380px"><span class="input-group-text"><i class="bi bi-search"></i></span><input type="search" class="form-control" name="q" value="{{ q }}" placeholder="Acción, objeto o usuario" aria-label="Buscar"></form>
 <div class="tabla-scroll"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Sobre</th></tr></thead><tbody>
-{% for e in eventos %}<tr><td class="text-nowrap small">{{ e.creado|date:"d/m/Y H:i:s" }}</td><td>{{ e.actor.username|default:"sistema" }}</td><td><code>{{ e.accion }}</code></td><td class="small">{{ e.objeto }}</td></tr>
+{% for e in eventos %}<tr><td class="text-nowrap small">{{ e.creado|date:"d/m/Y H:i:s" }}</td><td>{{ e.actor.username|default:"sistema" }}</td><td><code>{{ e.accion }}</code></td><td class="small">{{ e.objeto }}{% if e.accion == "alumno_datos" %}{% for campo, c in e.datos.items %}<div class="text-body-secondary">{{ campo }}: {% if c.ahora is None %}modificado{% else %}{{ c.antes|default:"(vacío)" }} → {{ c.ahora|default:"(vacío)" }}{% endif %}</div>{% endfor %}{% endif %}</td></tr>
 {% empty %}<tr><td colspan="4" class="text-center text-body-secondary py-3">Sin eventos.</td></tr>{% endfor %}</tbody></table></div>
 <p class="small text-body-secondary mt-2">Cada evento guarda la huella del anterior: si alguien altera un registro en la base de datos, la cadena se rompe y se nota aquí.</p>
 {% endblock %}

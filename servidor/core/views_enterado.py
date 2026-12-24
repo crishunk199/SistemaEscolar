@@ -131,31 +131,50 @@ def seguimiento(request, periodo_id):
         else:
             n = flujo.publicar_periodo(periodo, request.user)
             messages.success(request, f"Se publicaron {n} calificaciones nuevas.")
+            if n and not flujo.correo_configurado():
+                messages.error(request, flujo.AVISO_SIN_CORREO)
+        return redirect("seguimiento", periodo_id=periodo.id)
+
+    if request.method == "POST" and request.POST.get("reenviar_avisos"):
+        if not puede(request.user, "publicar_calificaciones"):
+            messages.error(request, "Solo control escolar envía los avisos.")
+        elif not flujo.correo_configurado():
+            messages.error(request, "El correo del sistema no está configurado: no se puede avisar a los alumnos.")
+        else:
+            flujo.en_segundo_plano(flujo.enviar_avisos, periodo)
+            messages.success(request, "Se están enviando los avisos pendientes. El resultado aparece aquí en unos minutos.")
         return redirect("seguimiento", periodo_id=periodo.id)
 
     # todo en 3 consultas (antes eran 2 por materia)
     from django.db.models import Count
     from .models import Alumno
     actas = {a.asignacion_id: a for a in Acta.objects.filter(periodo=periodo)}
-    cuentas = {}
-    for asig_id, estado, n in (Calificacion.objects.filter(periodo=periodo, alumno__activo=True)
-                               .values_list("asignacion", "estado").annotate(n=Count("id"))):
-        cuentas.setdefault(asig_id, Counter())[estado] = n
+    cuentas, listas_grupo, pendientes_fuera = {}, Counter(), Counter()
+    for asig_id, grupo_asig, grupo_alumno, estado, n in (
+            Calificacion.objects.filter(periodo=periodo, alumno__activo=True)
+            .values_list("asignacion", "asignacion__grupo", "alumno__grupo", "estado").annotate(n=Count("id"))):
+        cuentas.setdefault(asig_id, Counter())[estado] += n
+        # misma regla que flujo.estado_acta: quien ya cambió de grupo también debe tener su enterado
+        if estado in C.LISTAS_PARA_CIERRE:
+            if grupo_alumno == grupo_asig:
+                listas_grupo[asig_id] += n
+        elif grupo_alumno != grupo_asig:
+            pendientes_fuera[asig_id] += n
     alumnos_grupo = dict(Alumno.objects.filter(activo=True, grupo__ciclo=periodo.ciclo)
                          .values_list("grupo").annotate(n=Count("id")))
     filas = []
     for asig in Asignacion.objects.filter(grupo__ciclo=periodo.ciclo).select_related("materia", "grupo", "maestro__usuario"):
         cuenta = cuentas.get(asig.id, Counter())
-        listas = sum(cuenta.get(e, 0) for e in C.LISTAS_PARA_CIERRE)
-        total = alumnos_grupo.get(asig.grupo_id, 0)
-        filas.append({"asig": asig, "c": cuenta, "acta": actas.get(asig.id), "lista": total > 0 and listas >= total,
-                      "pendientes": max(total - listas, 0)})
+        pendientes = max(alumnos_grupo.get(asig.grupo_id, 0) - listas_grupo[asig.id], 0) + pendientes_fuera[asig.id]
+        filas.append({"asig": asig, "c": cuenta, "acta": actas.get(asig.id), "lista": bool(cuenta) and not pendientes,
+                      "pendientes": pendientes})
     ahora = timezone.now()
     base = Calificacion.objects.filter(periodo=periodo).select_related("alumno__usuario", "asignacion__materia",
                                                                        "asignacion__grupo")
     return render(request, "core/seguimiento.html", {
         "periodo": periodo,
         "filas": filas,
+        "avisos": flujo.resumen_avisos(periodo),
         "capturadas_sin_publicar": base.filter(estado=C.CAPTURADA).count(),
         "escaladas": SolicitudRevision.objects.filter(calificacion__periodo=periodo, estado=SolicitudRevision.ESCALADA)
                      .select_related("calificacion__alumno__usuario", "calificacion__asignacion__materia"),
