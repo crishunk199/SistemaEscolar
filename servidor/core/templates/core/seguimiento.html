@@ -21,8 +21,8 @@
 </div>
 <div id="seccion-materias" data-autorefresco="60" data-marca-hora="#hora-act">
 {% if periodo.publicado %}
-<div class="tarjeta{% if avisos.sin_avisar or avisos.sin_correo %} aviso{% endif %}" id="avisos-correo"><strong>Avisos por correo:</strong>
-  {{ avisos.avisados }} alumno{{ avisos.avisados|pluralize }} avisado{{ avisos.avisados|pluralize }}{% if avisos.sin_avisar %} · <strong>{{ avisos.sin_avisar }} sin avisar</strong>{% endif %}{% if avisos.sin_correo %} · <strong>{{ avisos.sin_correo }} sin correo registrado</strong> (agrégalo en su ficha){% endif %}
+<div class="tarjeta{% if avisos.sin_avisar or avisos.sin_correo %} aviso{% endif %}" id="avisos-correo"><div><strong>Avisos por correo:</strong>
+  {{ avisos.avisados }} alumno{{ avisos.avisados|pluralize }} avisado{{ avisos.avisados|pluralize }}{% if avisos.sin_avisar %} · <strong>{{ avisos.sin_avisar }} sin avisar</strong>{% endif %}{% if avisos.sin_correo %} · <strong>{{ avisos.sin_correo }} sin correo registrado</strong> (agrégalo en su ficha){% endif %}</div>
   {% if not avisos.configurado %}<div>El correo del sistema no está configurado: los alumnos no reciben avisos.</div>
   {% elif avisos.enviando %}<div>Enviando avisos…</div>
   {% elif avisos.sin_avisar and P.publicar_calificaciones %}
